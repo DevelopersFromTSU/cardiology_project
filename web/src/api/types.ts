@@ -1,0 +1,191 @@
+/**
+ * Модель данных стенда. Отличия от исходного ТЗ (см. web/ТЗ.md, раздел «Правки»):
+ *  - page: string — retriever.py отдаёт страницу строкой, иногда диапазоном «12-14»;
+ *  - clause?: string — пункт рекомендаций пока не хранится в payload Qdrant;
+ *  - StatementFeedback.verdict — отличает «Верно» от «ещё не размечено»;
+ *  - ChatMessage.verification — результат «Перепроверить» у ответа.
+ */
+
+export type SessionStatus = 'created' | 'processing' | 'ready' | 'error';
+export type ChatMode = 'draft' | 'qa';
+export type ErrorTag =
+  | 'hallucination'
+  | 'wrong_citation'
+  | 'missing'
+  | 'irrelevant'
+  | 'wording'
+  | 'other';
+export const ERROR_TAGS: readonly ErrorTag[] = [
+  'hallucination',
+  'wrong_citation',
+  'missing',
+  'irrelevant',
+  'wording',
+  'other',
+];
+
+export type FileStatus = 'pending' | 'uploading' | 'parsing' | 'generating' | 'ready' | 'error';
+export type Verification = 'pending' | 'ok' | 'failed';
+export type Role = 'doctor' | 'researcher';
+
+export interface Session {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  status: SessionStatus;
+  files: SessionFile[];
+  stats?: SessionStats;
+  batchId?: string;
+}
+
+export interface SessionFile {
+  id: string;
+  name: string;
+  size: number;
+  mime: string;
+  status: FileStatus;
+  error?: string;
+  /** Время обработки файла (разбор + генерация), мс */
+  processingMs?: number;
+}
+
+export interface SessionStats {
+  tokensPrompt: number;
+  tokensCompletion: number;
+  tokensTotal: number;
+  totalLatencyMs: number;
+  statementsCount: number;
+  errorsCount: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  sessionId: string;
+  role: 'user' | 'assistant' | 'system';
+  mode: ChatMode;
+  content: string;
+  createdAt: string;
+  status: 'streaming' | 'done' | 'error' | 'aborted';
+  usage?: Usage;
+  timing?: Timing;
+  chunkRefs?: ChunkRef[];
+  verification?: Verification;
+  error?: string;
+}
+
+export interface Usage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  model: string;
+}
+
+export interface Timing {
+  ttftMs: number;
+  totalMs: number;
+  retrievalMs?: number;
+  generationMs?: number;
+  verificationMs?: number;
+}
+
+export interface ChunkRef {
+  chunkId: string;
+  documentTitle: string;
+  page: string;
+  clause?: string;
+  /** 0..100 — проценты из reranker (logit → sigmoid) */
+  score: number;
+  rank: number;
+  text: string;
+  cited: boolean;
+}
+
+export interface DraftStatement {
+  id: string;
+  text: string;
+  citations: Citation[];
+  verification: Verification;
+  feedback?: StatementFeedback;
+}
+
+export interface Citation {
+  chunkId: string;
+  documentTitle: string;
+  page: string;
+  clause?: string;
+  quote: string;
+  score: number;
+}
+
+export type FeedbackVerdict = 'correct' | 'error';
+
+export interface StatementFeedback {
+  statementId: string;
+  verdict: FeedbackVerdict;
+  /** Пусто при verdict = 'correct' */
+  tags: ErrorTag[];
+  comment?: string;
+  createdAt: string;
+}
+
+export interface FeedbackInput {
+  verdict: FeedbackVerdict;
+  tags: ErrorTag[];
+  comment?: string;
+}
+
+export interface SessionListParams {
+  q?: string;
+  status?: SessionStatus;
+  /** ISO-дата, «созданы не раньше» */
+  from?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface BatchRow {
+  sessionId: string;
+  fileName: string;
+  status: SessionStatus;
+  statementsCount: number;
+  errorsCount: number;
+  tokensTotal: number;
+  totalMs: number;
+}
+
+export interface Batch {
+  id: string;
+  createdAt: string;
+  rows: BatchRow[];
+}
+
+export interface MessageVerifyResult {
+  verification: Exclude<Verification, 'pending'>;
+  chunkRefs: ChunkRef[];
+}
+
+export type ExportFormat = 'docx' | 'txt';
+
+/** События SSE от POST /api/sessions/{id}/chat */
+export type ChatStreamEvent =
+  | { type: 'start'; messageId: string; mode: ChatMode }
+  | { type: 'delta'; text: string }
+  | { type: 'chunks'; chunks: ChunkRef[] }
+  | { type: 'timing'; timing: Timing }
+  | { type: 'usage'; usage: Usage }
+  | { type: 'draft'; statements: DraftStatement[] }
+  | { type: 'done'; messageId: string }
+  | { type: 'error'; code: string; message: string };
+
+export interface ApiError {
+  status: number;
+  message: string;
+}
