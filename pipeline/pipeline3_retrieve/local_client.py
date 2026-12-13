@@ -8,6 +8,15 @@ vLLM, llama.cpp-server, Ollama, LM Studio и т.п.).
     LOCAL_LLM_MODEL            — имя модели на сервере, например qwen3.8-27b-q4km
     LOCAL_LLM_ENABLE_THINKING  — true/false: режим рассуждений Qwen3 (по умолчанию false — быстрее)
     LOCAL_LLM_TIMEOUT          — таймаут запроса в секундах (по умолчанию 300)
+    LOCAL_LLM_MAX_TOKENS       — предел длины ответа в токенах для ВСЕХ серверов (0 — без предела).
+                                 Если не задан, предел зависит от адреса сервера:
+    LOCAL_LLM_MAX_TOKENS_LOCAL — для сервера на этой машине или в локальной сети (по умолчанию 4096):
+                                 на CPU длинный ответ идёт десятки минут, а Ollama через OpenAI-совместимый
+                                 API не применяет num_predict из Modelfile;
+    LOCAL_LLM_MAX_TOKENS_REMOTE — для внешнего API, например OpenRouter (по умолчанию 16000):
+                                 рассуждающие модели тратят часть предела на рассуждения.
+    LOCAL_LLM_MAX_RETRIES      — повторов после таймаута или обрыва (по умолчанию 0: повтор того же
+                                 долгого запроса на CPU только удваивает ожидание)
 
 Рассуждения <think>…</think> из ответа вырезаются — в черновик и чат попадает только итоговый ответ.
 """
@@ -51,9 +60,31 @@ def get_local_client() -> OpenAI:
             api_key=(os.getenv("LOCAL_LLM_API_KEY") or "none").strip() or "none",
             base_url=base_url,
             timeout=float(os.getenv("LOCAL_LLM_TIMEOUT") or 300),
-            max_retries=1,
+            max_retries=int(os.getenv("LOCAL_LLM_MAX_RETRIES") or 0),
         )
     return _client
+
+
+def _is_local_url(url: str) -> bool:
+    import ipaddress
+    from urllib.parse import urlparse
+    host = (urlparse(url).hostname or "").lower()
+    if host in ("localhost", "") or host.endswith(".local"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_loopback or ip.is_private or ip.is_link_local
+    except ValueError:
+        return False
+
+
+def max_tokens_limit() -> int:
+    common = (os.getenv("LOCAL_LLM_MAX_TOKENS") or "").strip()
+    if common:
+        return int(common)
+    if _is_local_url(os.getenv("LOCAL_LLM_BASE_URL") or ""):
+        return int(os.getenv("LOCAL_LLM_MAX_TOKENS_LOCAL") or 4096)
+    return int(os.getenv("LOCAL_LLM_MAX_TOKENS_REMOTE") or 16000)
 
 
 def _kwargs(prompt: str, system: str | None, temperature: float | None, model: str | None, stream: bool) -> dict:
@@ -64,6 +95,9 @@ def _kwargs(prompt: str, system: str | None, temperature: float | None, model: s
     kw = {"model": model or model_name(), "messages": msgs}
     if temperature is not None:
         kw["temperature"] = temperature
+    max_tokens = max_tokens_limit()
+    if max_tokens > 0:
+        kw["max_tokens"] = max_tokens
     if stream:
         kw["stream"] = True
         kw["stream_options"] = {"include_usage": True}

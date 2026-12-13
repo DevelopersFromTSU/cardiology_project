@@ -284,6 +284,22 @@ def _chat_prompt(session: dict, mode: str, question: str, chunks: list[dict]) ->
     return "\n\n".join(parts), (DRAFT_CHAT_PROMPT if mode == "draft" else QA_PROMPT)
 
 
+def _save_chat_call(session_id: str, mode: str, question: str, ctx: dict, result, error=None) -> None:
+    try:
+        entry = llm.call_entry("chat_draft" if mode == "draft" else "chat_qa", ctx["system"], ctx["prompt"],
+                               result, error, temperature=0.2)
+        label = "Вопрос: " + (question if len(question) <= 60 else question[:57] + "…")
+        storage.save_llm_calls(session_id, storage.new_id("run"), label, [entry])
+    except Exception:
+        log.warning("не удалось сохранить запрос чата", exc_info=True)
+
+
+@app.get("/api/sessions/{session_id}/llm-calls")
+def list_llm_calls(session_id: str):
+    _get(session_id)
+    return {"enabled": llm.log_prompts_enabled(), "items": storage.list_llm_calls(session_id)}
+
+
 @app.post("/api/sessions/{session_id}/chat")
 async def chat(session_id: str, body: ChatIn):
     session = _get(session_id)
@@ -300,6 +316,8 @@ async def chat(session_id: str, body: ChatIn):
         "content": "", "createdAt": storage.now_iso(), "status": "streaming",
     }
 
+    call_ctx: dict = {}
+
     async def events():
         started = time.perf_counter()
         ttft_ms = None
@@ -315,6 +333,7 @@ async def chat(session_id: str, body: ChatIn):
             yield _sse("chunks", {"chunks": chunks})
 
             prompt, system = _chat_prompt(session, body.mode, question, chunks)
+            call_ctx["prompt"], call_ctx["system"] = prompt, system
             gen = llm.stream(prompt, system)
             t_g = time.perf_counter()
             result = None
@@ -338,6 +357,7 @@ async def chat(session_id: str, body: ChatIn):
                 "generationMs": generation_ms, "verificationMs": verification_ms,
             }
             msg["usage"] = (result or {}).get("usage")
+            _save_chat_call(session_id, body.mode, question, call_ctx, result)
             msg["status"] = "done"
             msg["chunkRefs"] = chunks
             storage.save_message(msg)
@@ -362,6 +382,8 @@ async def chat(session_id: str, body: ChatIn):
             raise
         except Exception as e:
             log.exception("chat failed")
+            if call_ctx.get("prompt"):
+                _save_chat_call(session_id, body.mode, question, call_ctx, None, e)
             if not finished:
                 msg["status"] = "error"
                 msg["error"] = str(e)

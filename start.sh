@@ -45,24 +45,70 @@ if [ "$STOP" = 1 ]; then
   exit 0
 fi
 
-# --- Python ---------------------------------------------------------------------------------------
-if [ "$INSTALL" = 1 ]; then
-  [ -d .venv ] || { say "Создаю .venv"; python3 -m venv .venv || die "Не удалось создать .venv (нужен python3-venv)"; }
-  say "Ставлю зависимости (несколько минут: torch и модели)"
-  .venv/bin/python -m pip install -r requirements.txt || die "pip install не прошёл"
-  say "Готово. Дальше: bash start.sh"
-  exit 0
-fi
-if [ -x .venv/bin/python ]; then PY=.venv/bin/python
-else PY=python3; warn ".venv не найден, использую системный python3 (создать окружение: bash start.sh --install)"; fi
-"$PY" -c "import fastapi, uvicorn" 2>/dev/null || die "В окружении нет fastapi/uvicorn. Выполните: bash start.sh --install"
-
 if [ "$FAKE" = 1 ]; then
   export BACKEND_FAKE_RAG=1 BACKEND_FAKE_LLM=1
   warn "Режим заглушек: Qdrant и модель не используются"
-else
+elif [ "$INSTALL" = 0 ]; then
   [ -f .env ] || die "Нет файла .env в $ROOT (ключи и адреса моделей)"
 fi
+
+# --- Python ---------------------------------------------------------------------------------------
+venv_ok() { [ -x .venv/bin/python ]; }
+if [ "$INSTALL" = 1 ]; then
+  if [ -d .venv ] && ! venv_ok; then
+    warn ".venv создан на Windows (внутри Scripts/) и на Linux не работает. Переименовываю в .venv_windows"
+    mv .venv .venv_windows || die "Не удалось переименовать .venv"
+  fi
+  # зависимости зафиксированы под Python 3.13 (на 3.14 часть пакетов не ставится)
+  py_ok() { "$1" -c 'import sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 13) else 1)' 2>/dev/null; }
+  if [ -x .venv/bin/python ] && ! py_ok .venv/bin/python && [ -f .venv/requirements.linux.txt ]; then
+    warn ".venv создан на неподходящем Python ($(.venv/bin/python -V 2>&1)), пересоздаю"
+    rm -rf .venv
+  fi
+  if [ ! -d .venv ]; then
+    BASEPY=""
+    for c in python3.13 python3.12 python3.11; do command -v "$c" >/dev/null 2>&1 && { BASEPY="$c"; break; }; done
+    [ -z "$BASEPY" ] && command -v python3 >/dev/null 2>&1 && py_ok python3 && BASEPY=python3
+    UV="$(command -v uv 2>/dev/null || ls "$HOME/.local/bin/uv" 2>/dev/null || true)"
+    if [ -n "$BASEPY" ]; then
+      say "Создаю .venv ($BASEPY)"; "$BASEPY" -m venv .venv || die "Не удалось создать .venv (нужен пакет $BASEPY-venv)"
+    elif [ -n "$UV" ]; then
+      say "Создаю .venv через uv (Python 3.13 скачается сам)"; "$UV" venv --seed --python 3.13 .venv || die "uv не смог создать .venv"
+    else
+      die "Нужен Python 3.11–3.13, а в системе $(python3 -V 2>&1). Проще всего поставить uv и повторить:
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    затем откройте новый терминал и снова: bash start.sh --install
+  (или установите python3.13 и python3.13-venv через apt)"
+    fi
+  fi
+  # requirements.txt сохранён в UTF-16 и содержит пакеты, которые есть только на Windows
+  python3 - <<'PY' > .venv/requirements.linux.txt || die "Не удалось прочитать requirements.txt"
+import re
+b = open("requirements.txt", "rb").read()
+t = b.decode("utf-16") if b[:2] in (b"\xff\xfe", b"\xfe\xff") else b.decode("utf-8-sig")
+for line in t.splitlines():
+    if not re.match(r"(?i)\s*(pywin32|pypiwin32|win32_setctime)\b", line):
+        print(line)
+PY
+  say "Ставлю зависимости (несколько минут и несколько ГБ: torch, модели поиска)"
+  .venv/bin/python -m pip install --upgrade pip >/dev/null 2>&1
+  .venv/bin/python -m pip install -r .venv/requirements.linux.txt || die "pip install не прошёл (см. сообщение выше)"
+  .venv/bin/python -m pip install openai || die "Не удалось поставить openai (нужен для Gemini, GigaChat и своего сервера)"
+  say "Готово. Дальше: bash start.sh"
+  exit 0
+fi
+if venv_ok; then PY=.venv/bin/python
+elif [ -d .venv ]; then die ".venv создан на Windows (внутри Scripts/) и на Linux не работает. Выполните: bash start.sh --install"
+else PY=python3; warn ".venv не найден, использую системный python3 (создать окружение: bash start.sh --install)"; fi
+MISSING="$("$PY" - <<'PY'
+import importlib.util as u, os
+need = ["fastapi", "uvicorn", "dotenv", "openai", "docx", "fitz", "httpx"]
+if not os.environ.get("BACKEND_FAKE_RAG"):
+    need += ["qdrant_client", "sentence_transformers", "FlagEmbedding"]
+print(" ".join(m for m in need if u.find_spec(m) is None))
+PY
+)"
+[ -z "$MISSING" ] || die "В окружении нет модулей: $MISSING. Выполните: bash start.sh --install"
 
 # --- Qdrant ---------------------------------------------------------------------------------------
 ensure_qdrant() {

@@ -17,6 +17,39 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "eval" / "runs"
 
 
+STEP_NAMES = {
+    "facts": "1. Извлечение фактов из анкеты",
+    "rewrite": "2. Переписывание поискового запроса",
+    "draft": "3. Черновик",
+    "draft_retry": "3а. Черновик, повтор (ответ был не JSON)",
+}
+
+
+def write_prompt_log(path: Path, name: str, calls: list) -> None:
+    """Читаемая копия всего, что ушло в модель и что она вернула: eval/runs/<прогон>/<анкета>.llm.md"""
+    if not calls:
+        return
+    fence = "````"
+    lines = [f"# Запросы к модели — {name}", "",
+             "Каждый вызов: системная инструкция (промпт), сообщение и ответ модели — дословно.", ""]
+    for c in calls:
+        title = STEP_NAMES.get(c.get("step"), c.get("step") or "вызов")
+        lines += [f"## {title}", "",
+                  f"- Модель: {c.get('model') or '—'} ({c.get('provider') or '—'}), "
+                  f"температура {c.get('temperature')}, предел ответа {c.get('maxTokens', '—')}",
+                  f"- Токены: запрос {c.get('promptTokens', 0)}, ответ {c.get('completionTokens', 0)}; "
+                  f"время {round((c.get('ms') or 0) / 1000)} с; символов в запросе {c.get('promptChars', 0)}"]
+        if c.get("error"):
+            lines.append(f"- **Ошибка:** {c['error']}")
+        if "system" not in c:
+            lines += ["", "_Тексты не сохранялись (LLM_LOG_PROMPTS=0)._", ""]
+            continue
+        for head, key in (("Системная инструкция", "system"), ("Сообщение", "prompt"), ("Ответ модели", "answer")):
+            lines += ["", f"### {head}", "", fence + "text", c.get(key) or "", fence]
+        lines.append("")
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--label", required=True, help="имя прогона, папка в eval/runs/")
@@ -104,8 +137,14 @@ def main() -> None:
             print(f"{f.stem}: прогон...", flush=True)
             if llm_client:
                 llm_client.reset_calls()
-            result = drafting.build_draft(f.read_text(encoding="utf-8-sig"), [])
+            full_calls: list = []
+            try:
+                with llm.capture() as full_calls:
+                    result = drafting.build_draft(f.read_text(encoding="utf-8-sig"), [])
+            finally:  # полный запрос сохраняем и при ошибке — по нему видно, что ушло в модель
+                write_prompt_log(out_dir / f"{f.stem}.llm.md", f.stem, full_calls)
             result["calls"] = llm_client.calls_snapshot() if llm_client else []
+            result["llmCalls"] = full_calls
             result["meta"] = {
                 "questionnaire": f.name,
                 "date": datetime.now().isoformat(timespec="seconds"),

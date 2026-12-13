@@ -1,11 +1,31 @@
 """Анкета → факты → поисковый запрос → фрагменты КР → черновик протокола (тезисы с цитатами)."""
 import re
 import time
+from datetime import datetime
 from difflib import SequenceMatcher
+from pathlib import Path
 
 from . import llm, rag, storage
 from .config import DRAFT_TOP_K
 from .prompts import DRAFT_PROMPT, FACTS_PROMPT, format_fragments
+
+
+_BAD_DIR = Path(__file__).resolve().parents[1] / "logs" / "llm_bad_json"
+
+
+def _dump_bad(text: str, draft: dict, attempt: int) -> None:
+    """Сохранить ответ модели, который не разобрался как JSON, — чтобы потом увидеть, что пошло не так."""
+    try:
+        _BAD_DIR.mkdir(parents=True, exist_ok=True)
+        u = draft.get("usage") or {}
+        name = f"{datetime.now():%Y%m%d_%H%M%S}_try{attempt}.txt"
+        head = (f"model: {u.get('model')}\nprompt_tokens: {u.get('promptTokens')}\n"
+                f"completion_tokens: {u.get('completionTokens')}\nlength_chars: {len(text or '')}\n"
+                f"{'-' * 60}\n")
+        (_BAD_DIR / name).write_text(head + (text or "<пустой ответ>"), encoding="utf-8")
+        print(f"   [draft] ответ не JSON, сохранён: logs/llm_bad_json/{name}")
+    except Exception:
+        pass
 
 
 def _norm(s: str) -> str:
@@ -98,21 +118,30 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
     if extras:
         source += "\n\nДОПОЛНИТЕЛЬНЫЕ МАТЕРИАЛЫ:\n" + "\n\n".join(extras)
 
-    facts = llm.generate(source, FACTS_PROMPT, temperature=0.1)
+    with llm.step("facts"):
+        facts = llm.generate(source, FACTS_PROMPT, temperature=0.1)
 
     t_r = time.perf_counter()
-    query = rag.rewrite_query(facts["text"])
+    with llm.step("rewrite"):
+        query = rag.rewrite_query(facts["text"])
     chunks = rag.search(query, DRAFT_TOP_K)
     retrieval_ms = int((time.perf_counter() - t_r) * 1000)
 
     prompt = f"ФАКТЫ ПАЦИЕНТА:\n{facts['text']}\n\nФРАГМЕНТЫ РЕКОМЕНДАЦИЙ:\n{format_fragments(chunks)}"
-    draft = llm.generate(prompt, DRAFT_PROMPT, temperature=0.2)
+    with llm.step("draft"):
+        draft = llm.generate(prompt, DRAFT_PROMPT, temperature=0.2)
     try:
         parsed = llm.parse_json_object(draft["text"])
     except ValueError:
+        _dump_bad(draft["text"], draft, 1)
         # одна повторная попытка — модели иногда добавляют текст вокруг JSON
-        draft = llm.generate(prompt + "\n\nВерни ТОЛЬКО JSON-объект.", DRAFT_PROMPT, temperature=0.1)
-        parsed = llm.parse_json_object(draft["text"])
+        with llm.step("draft_retry"):
+            draft = llm.generate(prompt + "\n\nВерни ТОЛЬКО JSON-объект.", DRAFT_PROMPT, temperature=0.1)
+        try:
+            parsed = llm.parse_json_object(draft["text"])
+        except ValueError:
+            _dump_bad(draft["text"], draft, 2)
+            raise
 
     t_v = time.perf_counter()
     statements = _to_statements(parsed, chunks)

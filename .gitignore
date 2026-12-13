@@ -31,3 +31,10 @@ eval/prices.json
 pipeline/result/
 
 .DS_Store
+eval/probes/
+# старый прототип чата на Gemini (в main.py ключ) — не в репозиторий
+frontend/main.py
+frontend/requirements.txt
+frontend/static/
+frontend/history/
+frontend/logs/

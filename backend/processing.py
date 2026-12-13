@@ -6,7 +6,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import drafting, storage
+from . import drafting, llm, storage
 from .config import UPLOAD_DIR
 from .parsing import ParseError, extract_text
 
@@ -80,11 +80,19 @@ def _process(session_id: str) -> None:
             continue
 
         _set_file(session_id, f["id"], status="generating")
+        calls: list[dict] = []
         try:
             sess = storage.get_session(session_id)
             texts = sess["_ctx"].get("texts", {})
             extras = [t for fid, t in texts.items() if fid != questionnaire_id]
-            result = drafting.build_draft(text, extras)
+            try:
+                with llm.capture() as calls:
+                    result = drafting.build_draft(text, extras)
+            finally:  # запросы сохраняем и при ошибке — по ним видно, что ушло в модель
+                try:
+                    storage.save_llm_calls(session_id, storage.new_id("run"), "Черновик по анкете", calls)
+                except Exception:
+                    log.warning("не удалось сохранить запросы к модели\n%s", traceback.format_exc())
         except Exception as e:
             log.error("draft generation failed: %s\n%s", e, traceback.format_exc())
             _set_file(session_id, f["id"], status="error",
