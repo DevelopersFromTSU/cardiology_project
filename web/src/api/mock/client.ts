@@ -11,6 +11,9 @@ import type {
   DraftStatement,
   ExportFormat,
   FeedbackInput,
+  LlmProvider,
+  LlmProviderInput,
+  LlmState,
   Session,
   SessionFile,
   SessionStats,
@@ -330,6 +333,67 @@ function pushExchange(sessionId: string, mode: ChatMode, question: string): void
 
 // ---------- клиент ----------
 
+/** Мок провайдеров: хранится только в памяти вкладки */
+const llmDb: LlmState = {
+  active: { providerId: 'local', model: 'qwen3.8-27b-q4km' },
+  providers: [
+    {
+      id: 'local',
+      name: 'Университетская (локальная)',
+      kind: 'openai',
+      cloud: false,
+      baseUrl: 'http://10.0.0.5:8000/v1',
+      folderId: '',
+      scope: '',
+      caBundle: '',
+      verifySsl: true,
+      models: ['qwen3.8-27b-q4km'],
+      hasKey: false,
+      keyHint: '',
+    },
+    {
+      id: 'yandex',
+      name: 'YandexGPT',
+      kind: 'yandex',
+      cloud: true,
+      baseUrl: '',
+      folderId: 'b1g…',
+      scope: '',
+      caBundle: '',
+      verifySsl: true,
+      models: ['yandexgpt-lite/latest'],
+      hasKey: true,
+      keyHint: '••••a1b2',
+    },
+  ],
+};
+
+function llmFromInput(id: string, input: LlmProviderInput, old?: LlmProvider): LlmProvider {
+  const key = input.clearKey ? '' : (input.apiKey ?? '');
+  return {
+    id,
+    name: input.name.trim(),
+    kind: input.kind,
+    cloud: input.kind === 'openai' ? input.cloud : true,
+    baseUrl: input.baseUrl.trim(),
+    folderId: input.folderId.trim(),
+    scope: input.scope.trim(),
+    caBundle: input.caBundle.trim(),
+    verifySsl: input.verifySsl,
+    models: [...new Set(input.models.map((x) => x.trim()).filter(Boolean))],
+    hasKey: input.clearKey ? false : key ? true : (old?.hasKey ?? false),
+    keyHint: input.clearKey ? '' : key ? '••••' + key.slice(-4) : (old?.keyHint ?? ''),
+  };
+}
+
+function llmFixActive(): void {
+  const a = llmDb.active;
+  const p = a && llmDb.providers.find((x) => x.id === a.providerId);
+  if (a && p?.models.includes(a.model)) return;
+  const first = llmDb.providers.find((x) => x.models.length > 0);
+  llmDb.active = first ? { providerId: first.id, model: first.models[0] } : null;
+}
+
 export const mockClient: ApiClient = {
   isMock: true,
 
@@ -599,6 +663,61 @@ export const mockClient: ApiClient = {
     await latency();
     const s = findSession(sessionId);
     return buildExport([report(s)], format);
+  },
+
+  async getLlm() {
+    await latency();
+    return structuredClone(llmDb);
+  },
+
+  async createLlmProvider(input) {
+    await latency();
+    if (!input.name.trim()) throw new HttpError(422, 'Укажите название провайдера');
+    const id = llmDb.providers.some((p) => p.id === input.kind)
+      ? `${input.kind}-${uid('p').slice(-4)}`
+      : input.kind;
+    llmDb.providers.push(llmFromInput(id, input));
+    llmFixActive();
+    return structuredClone(llmDb);
+  },
+
+  async updateLlmProvider(id, input) {
+    await latency();
+    const i = llmDb.providers.findIndex((p) => p.id === id);
+    if (i < 0) throw new HttpError(404, 'Провайдер не найден');
+    llmDb.providers[i] = llmFromInput(id, input, llmDb.providers[i]);
+    llmFixActive();
+    return structuredClone(llmDb);
+  },
+
+  async deleteLlmProvider(id) {
+    await latency();
+    llmDb.providers = llmDb.providers.filter((p) => p.id !== id);
+    llmFixActive();
+    return structuredClone(llmDb);
+  },
+
+  async setActiveLlm(providerId, model) {
+    await latency();
+    const p = llmDb.providers.find((x) => x.id === providerId);
+    if (!p?.models.includes(model))
+      throw new HttpError(422, 'Такой модели нет в списке провайдера');
+    llmDb.active = { providerId, model };
+    return structuredClone(llmDb);
+  },
+
+  async testLlmProvider(id, model) {
+    await sleep(rnd(500, 1200));
+    const p = llmDb.providers.find((x) => x.id === id);
+    const name = model ?? p?.models[0] ?? '';
+    if (!p) throw new HttpError(404, 'Провайдер не найден');
+    if (/typo|опечат/i.test(name))
+      return {
+        ok: false,
+        model: name,
+        error: 'NotFoundError: model not found (мок)',
+      };
+    return { ok: true, model: name, ms: rnd(400, 1500), text: 'ок' };
   },
 
   async exportBatch(batchId, format: ExportFormat) {

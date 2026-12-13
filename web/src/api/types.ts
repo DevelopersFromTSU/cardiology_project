@@ -189,3 +189,56 @@ export interface ApiError {
   status: number;
   message: string;
 }
+
+/** Провайдеры LLM и выбор модели (глобальный для стенда) */
+export type LlmKind = 'yandex' | 'qwen' | 'gemini' | 'gigachat' | 'openai';
+
+export interface LlmProvider {
+  id: string;
+  name: string;
+  kind: LlmKind;
+  /** true — запросы уходят за пределы нашей сети */
+  cloud: boolean;
+  baseUrl: string;
+  folderId: string;
+  scope: string;
+  caBundle: string;
+  verifySsl: boolean;
+  models: string[];
+  /** Сам ключ с сервера не приходит — только признак и последние символы */
+  hasKey: boolean;
+  keyHint: string;
+}
+
+export interface LlmActive {
+  providerId: string;
+  model: string;
+}
+
+export interface LlmState {
+  active: LlmActive | null;
+  providers: LlmProvider[];
+}
+
+export interface LlmProviderInput {
+  name: string;
+  kind: LlmKind;
+  /** Пусто — ключ не менять */
+  apiKey?: string;
+  clearKey?: boolean;
+  baseUrl: string;
+  folderId: string;
+  scope: string;
+  caBundle: string;
+  verifySsl: boolean;
+  cloud: boolean;
+  models: string[];
+}
+
+export interface LlmTestResult {
+  ok: boolean;
+  ms?: number;
+  text?: string;
+  error?: string;
+  model?: string;
+}

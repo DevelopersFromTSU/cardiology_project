@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { HeartPulse, FlaskConical, Stethoscope } from 'lucide-react';
 import { USE_MOCKS } from '@/api';
 import { Badge } from '@/components/ui/badge';
+import { LlmSwitcher } from '@/components/layout/LlmSwitcher';
 import { useUi } from '@/store/ui';
 import { cn } from '@/lib/utils';
 import { ru } from '@/i18n/ru';
@@ -19,7 +20,8 @@ export function AppHeader() {
         </span>
       </Link>
       {USE_MOCKS && <Badge variant="warn">Мок-режим<span className="max-md:hidden">: демо-данные</span></Badge>}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+        <LlmSwitcher />
         <span id="role-label" className="font-medium max-sm:sr-only">
           {ru.role.label}:
         </span>

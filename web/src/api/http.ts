@@ -4,6 +4,8 @@ import type {
   Batch,
   ChatMessage,
   DraftStatement,
+  LlmState,
+  LlmTestResult,
   MessageVerifyResult,
   Paged,
   Session,
@@ -99,4 +101,13 @@ export const httpClient: ApiClient = {
 
   exportSession: (sessionId, format) => requestBlob(`/sessions/${sessionId}/export?format=${format}`),
   exportBatch: (batchId, format) => requestBlob(`/batches/${batchId}/export?format=${format}`),
+
+  getLlm: () => request<LlmState>('/llm'),
+  createLlmProvider: (input) => request<LlmState>('/llm/providers', json(input)),
+  updateLlmProvider: (id, input) => request<LlmState>(`/llm/providers/${id}`, json(input, 'PUT')),
+  deleteLlmProvider: (id) => request<LlmState>(`/llm/providers/${id}`, { method: 'DELETE' }),
+  setActiveLlm: (providerId, model) =>
+    request<LlmState>('/llm/active', json({ providerId, model }, 'PUT')),
+  testLlmProvider: (id, model) =>
+    request<LlmTestResult>(`/llm/providers/${id}/test`, json({ model })),
 };

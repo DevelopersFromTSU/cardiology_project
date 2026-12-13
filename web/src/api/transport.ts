@@ -6,6 +6,9 @@ import type {
   DraftStatement,
   ExportFormat,
   FeedbackInput,
+  LlmProviderInput,
+  LlmState,
+  LlmTestResult,
   MessageVerifyResult,
   Paged,
   Session,
@@ -51,6 +54,15 @@ export interface ApiClient {
 
   exportSession(sessionId: string, format: ExportFormat): Promise<Blob>;
   exportBatch(batchId: string, format: ExportFormat): Promise<Blob>;
+
+  /** Провайдеры и модели. Каждая правка возвращает обновлённое состояние целиком. */
+  getLlm(): Promise<LlmState>;
+  createLlmProvider(input: LlmProviderInput): Promise<LlmState>;
+  updateLlmProvider(id: string, input: LlmProviderInput): Promise<LlmState>;
+  deleteLlmProvider(id: string): Promise<LlmState>;
+  setActiveLlm(providerId: string, model: string): Promise<LlmState>;
+  /** Короткий тестовый запрос к модели (на сервере, отдельным процессом) */
+  testLlmProvider(id: string, model?: string): Promise<LlmTestResult>;
 }
 
 export class HttpError extends Error {

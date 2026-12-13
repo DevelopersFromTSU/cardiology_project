@@ -6,6 +6,8 @@ import type {
   DraftStatement,
   ExportFormat,
   FeedbackInput,
+  LlmProviderInput,
+  LlmState,
   Session,
   SessionListParams,
 } from '@/api';
@@ -18,6 +20,7 @@ export const qk = {
   messages: (id: string, mode?: ChatMode) => ['messages', id, mode ?? 'all'] as const,
   draft: (id: string) => ['draft', id] as const,
   batch: (id: string) => ['batch', id] as const,
+  llm: ['llm'] as const,
 };
 
 const isProcessing = (s?: Session) =>
@@ -162,5 +165,50 @@ export function useExport() {
         a.kind === 'session' ? await api.exportSession(a.id, a.format) : await api.exportBatch(a.id, a.format);
       downloadBlob(blob, `${a.name}.${a.format}`);
     },
+  });
+}
+
+/** Провайдеры и модели: общий для всего стенда выбор */
+export function useLlm() {
+  return useQuery({
+    queryKey: qk.llm,
+    queryFn: () => api.getLlm(),
+    staleTime: 30_000,
+  });
+}
+
+function useLlmMutation<V>(fn: (v: V) => Promise<LlmState>, okText?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (state) => {
+      qc.setQueryData(qk.llm, state);
+      if (okText) toast.success(okText);
+    },
+    onError: (e: Error) => toast.error(e.message || ru.common.networkError),
+  });
+}
+
+export function useSetActiveLlm() {
+  return useLlmMutation(({ providerId, model }: { providerId: string; model: string }) =>
+    api.setActiveLlm(providerId, model),
+  );
+}
+
+export function useSaveLlmProvider() {
+  return useLlmMutation(
+    ({ id, input }: { id?: string; input: LlmProviderInput }) =>
+      id ? api.updateLlmProvider(id, input) : api.createLlmProvider(input),
+    'Сохранено',
+  );
+}
+
+export function useDeleteLlmProvider() {
+  return useLlmMutation((id: string) => api.deleteLlmProvider(id), 'Провайдер удалён');
+}
+
+export function useTestLlm() {
+  return useMutation({
+    mutationFn: ({ id, model }: { id: string; model: string }) => api.testLlmProvider(id, model),
   });
 }
