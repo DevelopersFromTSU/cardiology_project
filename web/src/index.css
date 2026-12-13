@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+
+/* Палитра в стиле shadcn/ui. Все пары текст/фон проверены на контраст ≥ 4.5:1 (WCAG AA). */
+@theme {
+  --color-background: #ffffff;
+  --color-foreground: #0f172a; /* slate-900 */
+  --color-muted: #f1f5f9; /* slate-100 */
+  --color-muted-foreground: #334155; /* slate-700 — не светлее, без «бледных» подписей */
+  --color-border: #94a3b8; /* slate-400 — заметные границы */
+  --color-input: #64748b;
+  --color-ring: #1d4ed8;
+  --color-primary: #1d4ed8; /* blue-700, белый текст 6.7:1 */
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #e2e8f0;
+  --color-secondary-foreground: #0f172a;
+  --color-accent: #dbeafe;
+  --color-accent-foreground: #1e3a8a;
+  --color-destructive: #b91c1c; /* red-700 */
+  --color-destructive-foreground: #ffffff;
+
+  /* Семантика статусов: зелёный — верно, жёлтый — проверить, красный — ошибка */
+  --color-ok: #15803d;
+  --color-ok-bg: #dcfce7;
+  --color-ok-fg: #14532d;
+  --color-warn: #a16207;
+  --color-warn-bg: #fef9c3;
+  --color-warn-fg: #713f12;
+  --color-err: #b91c1c;
+  --color-err-bg: #fee2e2;
+  --color-err-fg: #7f1d1d;
+
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+html {
+  /* Базовый шрифт 18 px для возрастных пользователей */
+  font-size: 112.5%;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+  line-height: 1.55;
+  font-family:
+    'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, system-ui, sans-serif;
+}
+
+*:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* Markdown в ответах ассистента */
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  font-weight: 700;
+  margin: 0.75em 0 0.35em;
+  line-height: 1.3;
+}
+.prose-chat h1 { font-size: 1.25rem; }
+.prose-chat h2 { font-size: 1.15rem; }
+.prose-chat h3 { font-size: 1.05rem; }
+.prose-chat p { margin: 0.45em 0; }
+.prose-chat ul { list-style: disc; padding-left: 1.4em; margin: 0.4em 0; }
+.prose-chat ol { list-style: decimal; padding-left: 1.4em; margin: 0.4em 0; }
+.prose-chat li { margin: 0.2em 0; }
+.prose-chat table { border-collapse: collapse; margin: 0.6em 0; font-size: 0.95rem; }
+.prose-chat th,
+.prose-chat td { border: 1px solid var(--color-border); padding: 0.35em 0.6em; text-align: left; }
+.prose-chat th { background: var(--color-muted); }
+.prose-chat code { background: var(--color-muted); padding: 0 0.25em; border-radius: 0.25em; }
+.prose-chat strong { font-weight: 700; }
+
+.stream-cursor::after {
+  content: '▍';
+  display: inline-block;
+  margin-left: 2px;
+  animation: blink 1s steps(2, start) infinite;
+  color: var(--color-primary);
+}
+@keyframes blink {
+  to { visibility: hidden; }
+}
