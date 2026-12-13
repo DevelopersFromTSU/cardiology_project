@@ -1,7 +1,6 @@
 import os
 import re
 import math
-import requests
 from pathlib import Path
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient
@@ -9,6 +8,11 @@ from qdrant_client import models
 from sentence_transformers import CrossEncoder
 from FlagEmbedding import BGEM3FlagModel
 import time
+
+try:
+    from .llm_client import llm_generate
+except ImportError:  # запуск как скрипта / импорт без пакета
+    from llm_client import llm_generate
 
 # 1. Поиск .env в корне проекта
 BASE_DIR = Path(__file__).resolve().parent
@@ -57,14 +61,6 @@ def logit_to_percentage(score: float) -> float:
 
 
 def rewrite_patient_query(patient_text: str, max_retries: int = 20) -> str:
-    api_key = os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        raise ValueError("Критическая ошибка: Не задан GOOGLE_API_KEY в окружении.")
-
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-    headers = {"Content-Type": "application/json"}
-
     SYSTEM_REWRITE_INSTRUCTION = """
     Ты — ведущий медицинский информатик кардиологических клинических рекомендаций.
     Твоя задача — трансформировать анамнез пациента в сверхточный поисковый запрос для гибридного поиска (Dense + BM25) по библиотеке из 10 руководств РКО (АГ, ИБС, ОКС, ХСН, нарушения ритма и проводимости, пороки, дислипидемии, тромбоэмболии).
@@ -95,38 +91,28 @@ def rewrite_patient_query(patient_text: str, max_retries: int = 20) -> str:
     Связная концентрированная строка из 15–25 медицинских терминов, групп препаратов, шкал и чисел, объединенных в клиническую логику синдрома. Без вводных фраз и пояснений.
     """
 
-    payload = {
-        "system_instruction": {"parts": [{"text": SYSTEM_REWRITE_INSTRUCTION}]},
-        "contents": [{"role": "user", "parts": [{"text": patient_text}]}],
-        "generationConfig": {"temperature": 0.1}
-    }
-
     attempt = 1
     while attempt <= max_retries:
         try:
-            print(f"🔄 [Rewriter] Попытка генерации поискового запроса ({attempt}/{max_retries})...")
-            res = requests.post(url, headers=headers, json=payload, timeout=30)
-
-            # Если вернулась ошибка со стороны API (429 лимит, 503 сбой сервера, 404 и т.д.)
-            if res.status_code != 200:
-                print(f"⚠️ [Rewriter] Сервер API вернул статус {res.status_code}: {res.text}")
-                time.sleep(5)
-                attempt += 1
-                continue
-
-            data = res.json()
-            candidates = data.get("candidates", [])
-            if candidates and "content" in candidates[0]:
-                parts = candidates[0]["content"].get("parts", [])
-                if parts and "text" in parts[0]:
-                    rewritten = parts[0]["text"].strip()
-                    clean_query = " ".join(rewritten.split())
-                    print(f"✅ [Rewriter] Поисковый запрос успешно сформирован: {clean_query}")
-                    return clean_query
-
-        except requests.exceptions.RequestException as e:
-            # Перехват только сетевых таймаутов/разрывов сокета для ухода на повтор, БЕЗ возврата заглушек
-            print(f"⚠️ [Rewriter] Ошибка сети при обращении к LLM (попытка {attempt}): {e}")
+            print(f"🔄 [Rewriter] Попытка генерации поискового запроса через LLM ({attempt}/{max_retries})...")
+            result = llm_generate(
+                prompt=patient_text,
+                system=SYSTEM_REWRITE_INSTRUCTION,
+                temperature=0.1,
+            )
+            clean_query = " ".join(result.text.split())
+            if clean_query:
+                print(
+                    f"✅ [Rewriter] Поисковый запрос сформирован ({result.model}, "
+                    f"{result.total_tokens} tok, {result.total_ms} мс): {clean_query}"
+                )
+                return clean_query
+            print("⚠️ [Rewriter] LLM вернула пустой ответ")
+        except ValueError:
+            raise  # нет ключа — повторять бессмысленно
+        except Exception as e:
+            # Сеть, лимиты (429), сбои сервера — уходим на повтор, БЕЗ возврата заглушек
+            print(f"⚠️ [Rewriter] Ошибка при обращении к LLM (попытка {attempt}): {e}")
 
         time.sleep(5)
         attempt += 1
@@ -228,7 +214,9 @@ def hybrid_search(search_query: str, top_k: int = 30, expand_top_neighbors: int 
             retrieved_texts.append({
                 "text": merged_text or payload.get("text", ""),
                 "page": pages_str,
-                "score": logit_to_percentage(score)
+                "score": logit_to_percentage(score),
+                "book": book,
+                "chunk_id": f"{book}:{c_idx}",
             })
 
         else:
@@ -240,7 +228,9 @@ def hybrid_search(search_query: str, top_k: int = 30, expand_top_neighbors: int 
                 retrieved_texts.append({
                     "text": payload.get("text", ""),
                     "page": str(page),
-                    "score": logit_to_percentage(score)
+                    "score": logit_to_percentage(score),
+                    "book": book,
+                    "chunk_id": f"{book}:{c_idx}" if c_idx is not None else str(point_id),
                 })
 
         # Прерываем цикл строго при достижении необходимого top_k
