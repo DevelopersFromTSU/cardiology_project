@@ -26,6 +26,8 @@ def main() -> None:
     p.add_argument("--force", action="store_true", help="перезаписать готовые результаты")
     p.add_argument("--provider", help="id провайдера из интерфейса (по умолчанию — выбранный там сейчас)")
     p.add_argument("--model", help="модель из списка провайдера (по умолчанию выбранная в интерфейсе)")
+    p.add_argument("--only", nargs="+", metavar="АНКЕТА", help="только эти анкеты, например: anketa_01")
+    p.add_argument("--limit", type=int, help="взять только первые N анкет")
     p.add_argument("--allow-cloud", action="store_true", help="разрешить облачную модель (по умолчанию только local)")
     args = p.parse_args()
 
@@ -62,6 +64,19 @@ def main() -> None:
     if not files:
         sys.exit(f"Нет анкет anketa_*.txt в {args.questionnaires}")
 
+    if args.only:
+        wanted = {w.removesuffix(".txt") for w in args.only}
+        files = [f for f in files if f.stem in wanted]
+        if not files:
+            sys.exit(f"Среди анкет нет: {', '.join(args.only)}")
+    if args.limit:
+        files = files[:args.limit]
+
+    try:  # журнал вызовов модели (токены переписывания запроса не попадают в usage черновика)
+        from pipeline.pipeline3_retrieve import llm_client
+    except Exception:
+        llm_client = None
+
     out_dir = RUNS / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
     original_generate, original_rewrite = llm.generate, rag.rewrite_query
@@ -87,13 +102,17 @@ def main() -> None:
                 rag.rewrite_query = lambda facts, _q=old["query"]: _q
 
             print(f"{f.stem}: прогон...", flush=True)
+            if llm_client:
+                llm_client.reset_calls()
             result = drafting.build_draft(f.read_text(encoding="utf-8-sig"), [])
+            result["calls"] = llm_client.calls_snapshot() if llm_client else []
             result["meta"] = {
                 "questionnaire": f.name,
                 "date": datetime.now().isoformat(timespec="seconds"),
                 "provider": info["provider"],
                 "providerName": info["name"],
                 "model": info["model"],
+                "cloud": bool(info.get("cloud")),
                 "collection": collection,
                 "topK": config.DRAFT_TOP_K,
                 "reusedFrom": args.reuse,

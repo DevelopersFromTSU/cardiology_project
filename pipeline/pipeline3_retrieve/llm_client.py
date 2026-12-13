@@ -8,6 +8,9 @@
 В стенде провайдер и модель выбираются в интерфейсе (backend/providers.py выставляет эти переменные).
 """
 import os
+import threading
+import time
+from collections import deque
 
 try:
     from . import gemini_client, gigachat_client, local_client, qwen_client, yandex_client
@@ -40,8 +43,52 @@ def model_name() -> str:
     return os.getenv("QWEN_MODEL") or qwen_client.DEFAULT_MODEL
 
 
+# Журнал вызовов модели: токены и время каждого запроса (в т. ч. переписывание поискового запроса,
+# которое делает retriever и которое не попадает в usage черновика). Нужен для отчёта по сессии
+# (eval/session_report.py). Хранит только метаданные, тексты запросов и ответов не сохраняются.
+CALLS: deque = deque(maxlen=2000)
+_lock = threading.Lock()
+
+
+def reset_calls() -> None:
+    with _lock:
+        CALLS.clear()
+
+
+def calls_snapshot() -> list[dict]:
+    with _lock:
+        return list(CALLS)
+
+
+def _record(kind: str, system: str | None, prompt: str, r) -> None:
+    try:
+        entry = {
+            "ts": time.time(),
+            "kind": kind,
+            "provider": provider(),
+            "model": getattr(r, "model", "") or "",
+            "promptTokens": int(getattr(r, "prompt_tokens", 0) or 0),
+            "completionTokens": int(getattr(r, "completion_tokens", 0) or 0),
+            "totalTokens": int(getattr(r, "total_tokens", 0) or 0),
+            "ms": int(getattr(r, "total_ms", 0) or 0),
+            "systemHead": " ".join((system or "").split())[:60],
+            "promptChars": len(prompt or "") + len(system or ""),
+            "answerChars": len(getattr(r, "text", "") or ""),
+        }
+        with _lock:
+            CALLS.append(entry)
+    except Exception:  # журнал не должен ронять рабочий вызов
+        pass
+
+
 def llm_generate(prompt: str, system: str | None = None, temperature: float | None = None, **kw):
     """→ объект с полями text, model, prompt_tokens, completion_tokens, total_tokens, total_ms"""
+    r = _generate(prompt, system, temperature, **kw)
+    _record("generate", system, prompt, r)
+    return r
+
+
+def _generate(prompt: str, system: str | None = None, temperature: float | None = None, **kw):
     if provider() == "yandex":
         return yandex_client.yandex_generate(prompt, system=system, temperature=temperature, **kw)
     if provider() == "local":
@@ -55,6 +102,13 @@ def llm_generate(prompt: str, system: str | None = None, temperature: float | No
 
 def llm_stream(prompt: str, system: str | None = None, temperature: float | None = None, **kw):
     """Генератор ("delta", str) ... ("done", результат)"""
+    for event in _stream(prompt, system, temperature, **kw):
+        if event and event[0] == "done":
+            _record("stream", system, prompt, event[1])
+        yield event
+
+
+def _stream(prompt: str, system: str | None = None, temperature: float | None = None, **kw):
     if provider() == "yandex":
         return yandex_client.yandex_stream(prompt, system=system, temperature=temperature, **kw)
     if provider() == "local":

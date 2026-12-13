@@ -21,6 +21,12 @@ def numbers(s: str) -> set[str]:
     return {n.replace(",", ".") for n in re.findall(r"\d+(?:[.,]\d+)?", s)}
 
 
+def tokens_total(r: dict) -> int:
+    """Токены всех вызовов модели (с переписыванием запроса); если журнала нет — как в черновике."""
+    calls = r.get("calls") or []
+    return sum(c["totalTokens"] for c in calls) if calls else r["usage"]["totalTokens"]
+
+
 def row(r: dict) -> dict:
     chunks = {c["chunkId"]: c for c in r["chunks"]}
     recs = [s for s in r["statements"]
@@ -45,7 +51,7 @@ def row(r: dict) -> dict:
         "retrieval_s": round(t["retrievalMs"] / 1000, 1),
         "generation_s": round(t["generationMs"] / 1000, 1),
         "total_s": round(t["totalMs"] / 1000, 1),
-        "tokens": r["usage"]["totalTokens"],
+        "tokens": tokens_total(r),
     }
 
 
