@@ -8,6 +8,8 @@ import type {
   FeedbackInput,
   LlmProviderInput,
   LlmState,
+  ReportFormat,
+  ReportPart,
   Session,
   SessionListParams,
 } from '@/api';
@@ -171,6 +173,15 @@ export function useExport() {
       const blob =
         a.kind === 'session' ? await api.exportSession(a.id, a.format) : await api.exportBatch(a.id, a.format);
       downloadBlob(blob, `${a.name}.${a.format}`);
+    },
+  });
+}
+
+export function useExportReport() {
+  return useMutation({
+    mutationFn: async (a: { id: string; parts: ReportPart[]; format: ReportFormat; name: string; label: string }) => {
+      const blob = await api.exportReport(a.id, a.parts, a.format);
+      downloadBlob(blob, `${a.name} — ${a.label}.${a.format}`);
     },
   });
 }

@@ -39,6 +39,19 @@ python -m eval.run_eval --label <имя> --only anketa_03 anketa_03_lay   # об
 python -m eval.rubric_batch <имя>                                     # баллы по эталонам
 ```
 
+## Как поделиться векторной базой
+
+База знаний (10 КР, 2 995 фрагментов) в git не хранится. Её передают одним файлом-снимком Qdrant:
+
+```bash
+python -m pipeline.kb_snapshot export            # -> kb_snapshots/medical_docs_<дата>.snapshot + .json
+python -m pipeline.kb_snapshot import <файл>     # у получателя: запустить Qdrant, затем восстановить
+python -m pipeline.kb_snapshot info              # сколько фрагментов по книгам
+```
+
+В снимке уже есть векторы BGE-M3 и тексты: получателю не нужно заново разбирать PDF и считать эмбеддинги.
+Файл `.json` рядом со снимком — число фрагментов по книгам и sha256 для проверки.
+
 ## Данные и секреты
 
 В репозиторий не попадают: `.env`, `backend/data/` (база стенда, ключи моделей), `ИБ/` и `Анкеты/` (данные пациентов), `qdrant_data/`, результаты прогонов. Подробнее — `.gitignore` и [docs/FILES.md](docs/FILES.md).

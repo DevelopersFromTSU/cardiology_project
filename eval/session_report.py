@@ -128,7 +128,7 @@ def one(r: dict) -> list[str]:
             where = f"{ch['documentTitle']}, с. {ch['page']}" if ch else "несуществующий фрагмент"
             out.append(f"    - «{c['quote'][:120]}» ({where})")
     out.append("")
-    out += ["### Поисковый запрос", "", f"> {r['query']}", ""]
+    out += ["### Поисковый запрос", ""] + [f"> {line}  " for line in str(r["query"]).splitlines()] + [""]
     return out
 
 

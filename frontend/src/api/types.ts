@@ -72,6 +72,9 @@ export interface ChatMessage {
   chunkRefs?: ChunkRef[];
   verification?: Verification;
   error?: string;
+  /** у сообщения о черновике: чего в нём не хватает (нет разделов 6–8 и т.п.) */
+  warning?: string | null;
+  finishReason?: string;
 }
 
 export interface Usage {
@@ -178,6 +181,10 @@ export interface MessageVerifyResult {
 
 export type ExportFormat = 'docx' | 'txt';
 
+/** Части отчёта для анализа (режим «Исследователь») */
+export type ReportPart = 'draft' | 'sources' | 'metrics' | 'llm';
+export type ReportFormat = 'md' | 'json';
+
 /** События SSE от POST /api/sessions/{id}/chat */
 export type ChatStreamEvent =
   | { type: 'start'; messageId: string; mode: ChatMode }
@@ -269,6 +276,9 @@ export interface LlmCall {
   promptChars: number;
   answerChars: number;
   error?: string;
+  /** stop — модель закончила сама, length — упёрлась в предел токенов */
+  finishReason?: string;
+  reasoningTokens?: number;
   /** тексты есть, только если на сервере LLM_LOG_PROMPTS не выключен */
   system?: string;
   prompt?: string;

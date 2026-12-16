@@ -7,6 +7,8 @@ import type {
   ExportFormat,
   FeedbackInput,
   LlmCallsResult,
+  ReportFormat,
+  ReportPart,
   LlmProviderInput,
   LlmState,
   LlmTestResult,
@@ -57,6 +59,8 @@ export interface ApiClient {
 
   exportSession(sessionId: string, format: ExportFormat): Promise<Blob>;
   exportBatch(batchId: string, format: ExportFormat): Promise<Blob>;
+  /** Отчёт по сессии: черновик, источники и цитаты, метрики, полные запросы к модели */
+  exportReport(sessionId: string, parts: ReportPart[], format: ReportFormat): Promise<Blob>;
 
   /** Провайдеры и модели. Каждая правка возвращает обновлённое состояние целиком. */
   getLlm(): Promise<LlmState>;

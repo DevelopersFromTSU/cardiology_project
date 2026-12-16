@@ -151,6 +151,7 @@ def local_stream(prompt: str, system: str | None = None, temperature: float | No
     usage = None
     got_any = False
     pending, in_think = "", None  # None — ещё не ясно, начался ли ответ с <think>
+    finish_reason = None
 
     def emit(text: str):
         parts.append(text)
@@ -161,6 +162,7 @@ def local_stream(prompt: str, system: str | None = None, temperature: float | No
             if getattr(chunk, "usage", None):
                 usage = chunk.usage
             for ch in chunk.choices or []:
+                finish_reason = getattr(ch, "finish_reason", None) or finish_reason
                 delta = getattr(ch.delta, "content", None) or ""
                 if not delta:
                     continue
@@ -200,6 +202,11 @@ def local_stream(prompt: str, system: str | None = None, temperature: float | No
         yield emit(pending)
     pt = getattr(usage, "prompt_tokens", 0) or 0
     ct = getattr(usage, "completion_tokens", 0) or 0
-    yield ("done", LLMResult(text="".join(parts).strip(), model=kw["model"], prompt_tokens=pt, completion_tokens=ct,
-                             total_tokens=(getattr(usage, "total_tokens", 0) or pt + ct),
-                             total_ms=int((time.perf_counter() - started) * 1000)))
+    result = LLMResult(text="".join(parts).strip(), model=kw["model"], prompt_tokens=pt, completion_tokens=ct,
+                       total_tokens=(getattr(usage, "total_tokens", 0) or pt + ct),
+                       total_ms=int((time.perf_counter() - started) * 1000))
+    try:
+        result.finish_reason = finish_reason
+    except Exception:
+        pass
+    yield ("done", result)

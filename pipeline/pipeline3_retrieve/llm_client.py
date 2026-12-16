@@ -108,6 +108,25 @@ def calls_snapshot() -> list[dict]:
         return list(CALLS)
 
 
+def _finish_info(r) -> dict:
+    """Почему модель закончила ответ (stop — сама, length — упёрлась в предел токенов) и сколько токенов
+    ушло на рассуждения. Есть только у OpenAI-совместимых ответов (local_client, OpenRouter)."""
+    out: dict = {}
+    raw = getattr(r, "raw", None)
+    try:
+        ch = (getattr(raw, "choices", None) or [None])[0]
+        fr = getattr(ch, "finish_reason", None) or getattr(r, "finish_reason", None)
+        if fr:
+            out["finishReason"] = str(fr)
+        details = getattr(getattr(raw, "usage", None), "completion_tokens_details", None)
+        rt = getattr(details, "reasoning_tokens", None)
+        if rt:
+            out["reasoningTokens"] = int(rt)
+    except Exception:
+        pass
+    return out
+
+
 def _record(kind: str, system: str | None, prompt: str, r, temperature=None, error=None, ms=None) -> None:
     global _seq
     try:
@@ -123,6 +142,7 @@ def _record(kind: str, system: str | None, prompt: str, r, temperature=None, err
             "systemHead": " ".join((system or "").split())[:60],
             "promptChars": len(prompt or "") + len(system or ""),
             "answerChars": len(getattr(r, "text", "") or ""),
+            **_finish_info(r),
         }
         if error is not None:
             entry["error"] = f"{type(error).__name__}: {error}"

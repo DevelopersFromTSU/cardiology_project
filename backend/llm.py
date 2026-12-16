@@ -114,8 +114,14 @@ def generate(prompt: str, system: str, temperature: float = 0.2) -> dict:
         text = _fake_generate(prompt, system)
         _fake_record(prompt, system, text, temperature)
         return {"text": text, "usage": _fake_usage(prompt, text), "ms": 300}
-    r = _llm().llm_generate(prompt=prompt, system=system, temperature=temperature)
-    return {"text": r.text, "usage": _usage(r), "ms": r.total_ms}
+    client = _llm()
+    r = client.llm_generate(prompt=prompt, system=system, temperature=temperature)
+    out = {"text": r.text, "usage": _usage(r), "ms": r.total_ms}
+    try:
+        out.update(client._finish_info(r))
+    except Exception:
+        pass
+    return out
 
 
 def stream(prompt: str, system: str, temperature: float = 0.2):

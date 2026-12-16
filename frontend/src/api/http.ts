@@ -103,6 +103,8 @@ export const httpClient: ApiClient = {
 
   exportSession: (sessionId, format) => requestBlob(`/sessions/${sessionId}/export?format=${format}`),
   exportBatch: (batchId, format) => requestBlob(`/batches/${batchId}/export?format=${format}`),
+  exportReport: (sessionId, parts, format) =>
+    requestBlob(`/sessions/${sessionId}/report?parts=${parts.join(',')}&format=${format}`),
 
   getLlm: () => request<LlmState>('/llm'),
   createLlmProvider: (input) => request<LlmState>('/llm/providers', json(input)),

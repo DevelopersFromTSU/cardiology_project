@@ -62,8 +62,16 @@ def main() -> None:
     p.add_argument("--only", nargs="+", metavar="АНКЕТА", help="только эти анкеты, например: anketa_01")
     p.add_argument("--limit", type=int, help="взять только первые N анкет")
     p.add_argument("--allow-cloud", action="store_true", help="разрешить облачную модель (по умолчанию только local)")
+    p.add_argument("--query-mode", choices=["intents", "llm"],
+                   help="поиск: intents — запросы с целями по правилам (по умолчанию), llm — один запрос от модели")
     args = p.parse_args()
 
+    import os
+
+    if args.reuse:  # из старого прогона берётся один запрос модели — значит, режим llm
+        os.environ["RAG_QUERY_MODE"] = "llm"
+    elif args.query_mode:
+        os.environ["RAG_QUERY_MODE"] = args.query_mode
     from backend import config, drafting, llm, providers, rag
     from backend.prompts import FACTS_PROMPT
 
@@ -154,6 +162,8 @@ def main() -> None:
                 "cloud": bool(info.get("cloud")),
                 "collection": collection,
                 "topK": config.DRAFT_TOP_K,
+                "queryMode": os.getenv("RAG_QUERY_MODE") or "intents",
+                "reranker": os.getenv("RERANKER_MODEL") or "BAAI/bge-reranker-v2-m3",
                 "reusedFrom": args.reuse,
             }
             out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

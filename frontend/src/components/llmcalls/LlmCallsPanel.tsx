@@ -10,9 +10,11 @@ import { ru } from '@/i18n/ru';
 
 const STEP: Record<string, string> = {
   facts: '1. Извлечение фактов из анкеты',
+  facts_retry: '1а. Факты, повтор (ответ был оборван)',
   rewrite: '2. Поисковый запрос к базе КР',
   draft: '3. Черновик',
   draft_retry: '3а. Черновик, повтор (ответ был не JSON)',
+  draft_incomplete: '3б. Черновик, повтор (ответ был неполным)',
   chat_draft: 'Вопрос по черновику',
   chat_qa: 'Вопрос по рекомендациям',
   other: 'Вызов модели',
@@ -23,7 +25,11 @@ function parts(c: LlmCall): [string, number][] {
   const sys = c.system?.length ?? 0;
   const p = c.prompt ?? '';
   const i = p.indexOf('ФРАГМЕНТЫ РЕКОМЕНДАЦИЙ:');
-  if (i === -1) return [[ru.llmCalls.system, sys], [ru.llmCalls.message, p.length]];
+  if (i === -1)
+    return [
+      [ru.llmCalls.system, sys],
+      [ru.llmCalls.message, p.length],
+    ];
   return [
     [ru.llmCalls.system, sys],
     [ru.llmCalls.patient, i],
@@ -63,7 +69,10 @@ function TextBlock({ title, text }: { title: string; text: string }) {
         >
           {open ? <ChevronDown /> : <ChevronRight />}
           <span>
-            {title} <span className="whitespace-nowrap font-normal text-muted-foreground">· {formatInt(text.length)} {ru.llmCalls.chars}</span>
+            {title}{' '}
+            <span className="whitespace-nowrap font-normal text-muted-foreground">
+              · {formatInt(text.length)} {ru.llmCalls.chars}
+            </span>
           </span>
         </button>
         <CopyButton text={text} />
@@ -94,10 +103,21 @@ function CallCard({ c }: { c: LlmCall }) {
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{STEP[c.step] ?? c.step}</span>
           <span className="block text-sm text-muted-foreground">
-            {c.model || '—'} · {formatInt(c.promptTokens)} → {formatInt(c.completionTokens)} tok · {formatMs(c.ms)}
+            {c.model || '—'} · {formatInt(c.promptTokens)} → {formatInt(c.completionTokens)} tok ·{' '}
+            {formatMs(c.ms)}
             {c.temperature != null && ` · t=${c.temperature}`}
             {c.maxTokens != null && ` · ${ru.llmCalls.limit} ${formatInt(c.maxTokens)}`}
+            {c.reasoningTokens != null &&
+              ` · ${ru.llmCalls.reasoning} ${formatInt(c.reasoningTokens)}`}
+            {c.finishReason &&
+              ` · ${ru.llmCalls.finish[c.finishReason as keyof typeof ru.llmCalls.finish] ?? c.finishReason}`}
           </span>
+          {c.finishReason === 'length' && (
+            <span className="mt-1 flex items-start gap-1 text-sm text-warn-fg">
+              <AlertTriangle className="!mt-0.5" />
+              {ru.llmCalls.cutOff}
+            </span>
+          )}
           {c.error && (
             <span className="mt-1 flex items-start gap-1 text-sm text-err-fg">
               <AlertTriangle className="!mt-0.5" />
@@ -119,7 +139,10 @@ function CallCard({ c }: { c: LlmCall }) {
                     <div
                       key={name}
                       title={`${name}: ${Math.round((n / total) * 100)} %`}
-                      className={cn('h-full', ['bg-slate-500', 'bg-primary', 'bg-amber-500'][i % 3])}
+                      className={cn(
+                        'h-full',
+                        ['bg-slate-500', 'bg-primary', 'bg-amber-500'][i % 3],
+                      )}
                       style={{ width: `${(n / total) * 100}%` }}
                     />
                   ))}
@@ -127,7 +150,13 @@ function CallCard({ c }: { c: LlmCall }) {
                 <ul className="mt-1 flex flex-wrap gap-x-3 text-sm">
                   {ps.map(([name, n], i) => (
                     <li key={name} className="inline-flex items-center gap-1">
-                      <span aria-hidden className={cn('size-2.5 rounded-sm', ['bg-slate-500', 'bg-primary', 'bg-amber-500'][i % 3])} />
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'size-2.5 rounded-sm',
+                          ['bg-slate-500', 'bg-primary', 'bg-amber-500'][i % 3],
+                        )}
+                      />
                       {name}: {Math.round((n / total) * 100)} %
                     </li>
                   ))}

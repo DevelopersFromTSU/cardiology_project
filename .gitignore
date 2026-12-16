@@ -6,6 +6,8 @@
 
 # окружения и кэш
 .venv/
+.venv_windows/
+.idea/
 venv/
 __pycache__/
 *.pyc
@@ -15,6 +17,9 @@ dist/
 
 # данные и большие файлы
 qdrant_data/
+qdrant_data_backup*/
+kb_snapshots/
+*.snapshot
 logs/
 *.sqlite3
 backend/data/
@@ -38,3 +43,9 @@ frontend/requirements.txt
 frontend/static/
 frontend/history/
 frontend/logs/
+
+# сверка базы знаний с PDF (eval/kb_audit.py)
+eval/kb_audit/
+
+# рабочие файлы ассистента
+Claude outputs/

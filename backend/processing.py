@@ -112,13 +112,15 @@ def _process(session_id: str) -> None:
             "sessionId": session_id,
             "role": "system",
             "mode": "draft",
-            "content": "Анкета обработана, черновик готов",
+            "content": result.get("warning") or "Анкета обработана, черновик готов",
+            "warning": result.get("warning"),
             "createdAt": storage.now_iso(),
             "status": "done",
             "usage": result["usage"],
             "timing": result["timing"],
             "chunkRefs": result["chunks"],
             "verification": "ok" if all(st["verification"] != "failed" for st in result["statements"]) else "failed",
+            **({"finishReason": result["finishReason"]} if result.get("finishReason") else {}),
         })
         _set_file(session_id, f["id"], status="ready",
                   processingMs=int((time.perf_counter() - started) * 1000))

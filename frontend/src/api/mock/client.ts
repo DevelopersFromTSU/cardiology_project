@@ -686,6 +686,16 @@ export const mockClient: ApiClient = {
     return buildExport([report(s)], format);
   },
 
+  async exportReport(sessionId, parts, format) {
+    await latency();
+    const s = findSession(sessionId);
+    const body =
+      format === 'json'
+        ? JSON.stringify({ session: { id: s.id, title: s.title }, parts, mock: true }, null, 1)
+        : `# Отчёт по сессии — ${s.title}\n\nДемо-режим: части ${parts.join(', ')}.\n`;
+    return new Blob([body], { type: format === 'json' ? 'application/json' : 'text/markdown' });
+  },
+
   async getLlm() {
     await latency();
     return structuredClone(llmDb);

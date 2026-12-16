@@ -7,6 +7,12 @@
   python -m eval.rubric_check Анкеты/etalon/rubric_11.json черновик.md
   python -m eval.rubric_check Анкеты/etalon/rubric_11.json черновик.docx --json
 Вход: .md, .txt или .docx. Код возврата 1, если есть непройденные пункты.
+
+Пункт может зависеть от варианта анкеты (--anketa путь к анкете):
+  "if_anketa": "регулярка"     — пункт проверяется, только если в анкете это есть
+  "unless_anketa": "регулярка" — пункт проверяется, только если в анкете этого нет
+Например, «спросить, чем закончился вызов скорой» — только для анкеты, где пациент написал про скорую.
+Без --anketa такие пункты пропускаются.
 """
 import argparse, json, re, sys
 from pathlib import Path
@@ -22,6 +28,20 @@ def read_text(path: Path) -> str:
 
 def norm(s: str) -> str:
     return s.lower().replace("ё", "е").replace(" ", " ")
+
+
+def applies(c: dict, anketa: str | None) -> bool:
+    """Относится ли пункт к этой анкете (условия if_anketa / unless_anketa)."""
+    if "if_anketa" not in c and "unless_anketa" not in c:
+        return True
+    if anketa is None:
+        return False
+    a = norm(anketa)
+    if "if_anketa" in c and not re.search(norm(c["if_anketa"]), a, re.I | re.S):
+        return False
+    if "unless_anketa" in c and re.search(norm(c["unless_anketa"]), a, re.I | re.S):
+        return False
+    return True
 
 
 def run_check(c: dict, text: str):
@@ -44,12 +64,16 @@ def main():
     ap.add_argument("rubric")
     ap.add_argument("draft")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--anketa", help="анкета, по которой написан черновик (для пунктов if_anketa/unless_anketa)")
     a = ap.parse_args()
     rub = json.loads(Path(a.rubric).read_text(encoding="utf-8"))
     text = norm(read_text(Path(a.draft)))
     # заголовки разделов ищем по строкам, поэтому переводы строк сохраняем; для остальных пунктов тоже
+    anketa = read_text(Path(a.anketa)) if a.anketa else None
     res = []
     for c in rub["checks"]:
+        if not applies(c, anketa):
+            continue
         ok, why = run_check(c, text)
         res.append({"id": c["id"], "group": c.get("group", ""), "desc": c["desc"], "ok": ok, "why": why})
     passed = sum(r["ok"] for r in res)

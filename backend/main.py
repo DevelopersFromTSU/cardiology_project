@@ -19,7 +19,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
-from . import drafting, exporting, llm, processing, providers, rag, storage
+from . import drafting, exporting, llm, processing, providers, rag, report, storage
 from .config import ALLOWED_EXT, CHAT_TOP_K, DRAFT_TOP_K, FAKE_LLM, FAKE_RAG, MAX_FILE_MB, UPLOAD_DIR
 from .prompts import DRAFT_CHAT_PROMPT, QA_PROMPT, format_fragments
 
@@ -494,6 +494,21 @@ def _build(reports, fmt: str) -> bytes:
 def export_session(session_id: str, format: Literal["docx", "txt"] = "docx"):
     s = _get(session_id)
     return _file_response(_build([(s["title"], storage.get_draft(session_id))], format), format, s["title"])
+
+
+@app.get("/api/sessions/{session_id}/report")
+def session_report(session_id: str, parts: str = "draft,sources,metrics,llm", format: Literal["md", "json"] = "md"):
+    """Выгрузка для анализа: черновик, источники и цитаты, метрики, полные запросы к модели."""
+    from urllib.parse import quote
+
+    s = _get(session_id)
+    sel = tuple(p for p in parts.split(",") if p in report.ALL_PARTS) or report.ALL_PARTS
+    data = report.build(session_id, sel, format)
+    suffix = "" if set(sel) == set(report.ALL_PARTS) else " (" + ", ".join(sel) + ")"
+    media = "application/json; charset=utf-8" if format == "json" else "text/markdown; charset=utf-8"
+    name = f"{s['title']} — отчёт{suffix}.{format}"
+    return Response(content=data, media_type=media,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
 
 @app.get("/api/batches/{batch_id}/export")
