@@ -13,6 +13,7 @@ import type {
   LlmState,
   LlmTestResult,
   MessageVerifyResult,
+  SessionLogs,
   Paged,
   Session,
   SessionFile,
@@ -53,6 +54,8 @@ export interface ApiClient {
   getDraft(sessionId: string): Promise<DraftStatement[]>;
   /** Полные запросы к модели по сессии: инструкция, сообщение, ответ */
   getLlmCalls(sessionId: string): Promise<LlmCallsResult>;
+  /** Журнал обработки анкеты: строки с seq > after */
+  getLogs(sessionId: string, after?: number): Promise<SessionLogs>;
   verifyStatement(sessionId: string, statementId: string): Promise<DraftStatement>;
   verifyMessage(messageId: string): Promise<MessageVerifyResult>;
   sendFeedback(sessionId: string, statementId: string, input: FeedbackInput): Promise<DraftStatement>;

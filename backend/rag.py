@@ -1,7 +1,8 @@
 """Поиск по клиническим рекомендациям: обёртка над pipeline/pipeline3_retrieve/retriever.py."""
 import re
+import time
 
-from . import providers
+from . import providers, sessionlog
 from .config import FAKE_RAG
 
 
@@ -41,8 +42,11 @@ def search_intents(intents, per_intent_extra: int = 3) -> list[dict]:
     Фрагменты нумеруются подряд; у каждого поле intent / intentLabel."""
     chunks: list[dict] = []
     seen_ids, seen_text = set(), set()
-    for it in intents:
+    n = len(intents)
+    for i, it in enumerate(intents, 1):
         taken = 0
+        t = time.perf_counter()
+        sessionlog.step("  [%d/%d] %s…", i, n, it.label)
         for h in _raw(it.query, it.quota + per_intent_extra, expand=1):
             text = h.get("text", "")
             if _SCORE_TABLE.search(text):
@@ -57,6 +61,7 @@ def search_intents(intents, per_intent_extra: int = 3) -> list[dict]:
             taken += 1
             if taken >= it.quota:
                 break
+        sessionlog.step("  [%d/%d] %s: %d фрагм., %.1f с", i, n, it.label, taken, time.perf_counter() - t)
     return chunks
 
 

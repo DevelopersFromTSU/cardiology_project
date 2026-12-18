@@ -11,6 +11,7 @@ import type {
   Paged,
   Session,
   SessionFile,
+  SessionLogs,
 } from './types';
 
 const BASE = (import.meta.env.VITE_API_BASE ?? '/api').replace(/\/$/, '');
@@ -94,6 +95,7 @@ export const httpClient: ApiClient = {
 
   getDraft: (sessionId) => request<DraftStatement[]>(`/sessions/${sessionId}/draft`),
   getLlmCalls: (sessionId) => request<LlmCallsResult>(`/sessions/${sessionId}/llm-calls`),
+  getLogs: (sessionId, after = 0) => request<SessionLogs>(`/sessions/${sessionId}/logs?after=${after}`),
   verifyStatement: (sessionId, sid) =>
     request<DraftStatement>(`/sessions/${sessionId}/statements/${sid}/verify`, { method: 'POST' }),
   verifyMessage: (messageId) =>

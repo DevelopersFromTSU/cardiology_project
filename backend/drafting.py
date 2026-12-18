@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import calc
 from . import intents as intents_mod
-from . import llm, rag, storage
+from . import llm, rag, sessionlog, storage
 from .config import DRAFT_TOP_K, FAKE_LLM
 from .prompts import DRAFT_PROMPT, DRAFT_SECTIONS, FACTS_PROMPT, format_fragments
 
@@ -188,6 +188,12 @@ def _parse_draft(prompt: str, label: str, temperature: float, attempt: int) -> t
         return draft, None
 
 
+def _call_info(r: dict) -> str:
+    u = r.get("usage") or {}
+    fin = r.get("finishReason") or "—"
+    return f"{(r.get('ms') or 0) / 1000:.1f} с, ответ {u.get('completionTokens', 0)} ток., окончание: {fin}"
+
+
 def _sum_usage(*usages: dict) -> dict:
     u = {"promptTokens": 0, "completionTokens": 0, "totalTokens": 0, "model": ""}
     models = []
@@ -207,14 +213,17 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
     if extras:
         source += "\n\nДОПОЛНИТЕЛЬНЫЕ МАТЕРИАЛЫ:\n" + "\n\n".join(extras)
 
+    sessionlog.step("Шаг 1/4. Извлечение фактов из анкеты — запрос к модели…")
     with llm.step("facts"):
         facts = llm.generate(source, FACTS_PROMPT, temperature=0.1)
+    sessionlog.step("Факты получены: %s", _call_info(facts))
     facts_calls = [facts]
     problem = facts_problem(facts)
     if problem:  # без полных фактов черновик теряет препараты, анамнез, семью — переспрашиваем один раз
-        print(f"   [facts] {problem} — повторный запрос")
+        sessionlog.warn("Факты неполные (%s) — повторный запрос", problem)
         with llm.step("facts_retry"):
             again = llm.generate(source, FACTS_PROMPT, temperature=0.1)
+        sessionlog.step("Повтор фактов: %s", _call_info(again))
         facts_calls.append(again)
         if not facts_problem(again) or len(again.get("text") or "") > len(facts.get("text") or ""):
             facts = again
@@ -225,13 +234,16 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
     mode = (os.getenv("RAG_QUERY_MODE") or "intents").strip().lower()
     found = intents_mod.build(questionnaire) if mode == "intents" else []
     if intents_mod.has_clinical(found):
+        sessionlog.step("Шаг 2/4. Поиск по клиническим рекомендациям: %d целей", len(found))
         query = "\n".join(f"{i.label}: {i.query}" for i in found)
         chunks = rag.search_intents(found)
     else:
+        sessionlog.step("Шаг 2/4. Поиск по рекомендациям: запрос пишет модель")
         with llm.step("rewrite"):
             query = rag.rewrite_query(facts["text"])
         chunks = rag.search(query, DRAFT_TOP_K)
     retrieval_ms = int((time.perf_counter() - t_r) * 1000)
+    sessionlog.step("Поиск завершён: %d фрагментов за %.1f с", len(chunks), retrieval_ms / 1000)
 
     prompt = (
         f"АНКЕТА ПАЦИЕНТА (исходные ответы):\n{source.strip()}\n\n"
@@ -240,9 +252,12 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
         f"ФРАГМЕНТЫ РЕКОМЕНДАЦИЙ:\n{format_fragments(chunks)}"
     )
     calls = []  # все попытки черновика — для токенов и времени
+    sessionlog.step("Шаг 3/4. Черновик — запрос к модели (промпт %d символов)…", len(prompt))
     draft, parsed = _parse_draft(prompt, "draft", 0.2, 1)
     calls.append(draft)
+    sessionlog.step("Черновик получен: %s", _call_info(draft))
     if parsed is None:
+        sessionlog.warn("Ответ модели не JSON — повторный запрос")
         # одна повторная попытка — модели иногда добавляют текст вокруг JSON или обрывают ответ
         draft, parsed = _parse_draft(prompt + "\n\nВерни ТОЛЬКО JSON-объект.", "draft_retry", 0.1, 2)
         calls.append(draft)
@@ -258,11 +273,12 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
     gaps = draft_gaps(statements)
     if statements and gaps and (os.getenv("DRAFT_COMPLETE_RETRY") or "1").strip() not in ("0", "false", "no"):
         why = " (ответ оборвался на пределе токенов)" if draft.get("finishReason") == "length" else ""
-        print(f"   [draft] черновик неполный{why}: {_gaps_text(gaps)} — повторный запрос")
+        sessionlog.warn("Черновик неполный%s: %s — повторный запрос", why, _gaps_text(gaps))
         note = (f"\n\nВНИМАНИЕ: прошлый ответ был неполным — {_gaps_text(gaps)}. Верни ПОЛНЫЙ черновик: все 8 разделов "
                 "по порядку, 18–30 тезисов, разделы 6–8 обязательны. Только JSON-объект.")
         draft2, parsed2 = _parse_draft(prompt + note, "draft_incomplete", 0.2, 3)
         calls.append(draft2)
+        sessionlog.step("Повтор черновика: %s", _call_info(draft2))
         if parsed2 is not None:
             st2 = _to_statements(parsed2, chunks)
             if (len(draft_gaps(st2)), -len(st2)) < (len(gaps), -len(statements)):
@@ -271,6 +287,10 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
         raise ValueError("Модель не вернула ни одного тезиса")
     warning = f"Черновик неполный: {_gaps_text(gaps)}. Проверьте или запустите обработку повторно." if gaps else None
 
+    n_cit = sum(len(s["citations"]) for s in statements)
+    n_bad = sum(1 for s in statements if s.get("verification") == "failed")
+    sessionlog.step("Шаг 4/4. Проверка цитат: %d тезисов, %d цитат, не подтверждено тезисов: %d",
+                    len(statements), n_cit, n_bad)
     cited_ids = {c["chunkId"] for s in statements for c in s["citations"]}
     for c in chunks:
         c["cited"] = c["chunkId"] in cited_ids

@@ -19,12 +19,13 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
-from . import drafting, exporting, llm, processing, providers, rag, report, storage
+from . import drafting, exporting, llm, processing, providers, rag, report, sessionlog, storage
 from .config import ALLOWED_EXT, CHAT_TOP_K, DRAFT_TOP_K, FAKE_LLM, FAKE_RAG, MAX_FILE_MB, UPLOAD_DIR
 from .prompts import DRAFT_CHAT_PROMPT, QA_PROMPT, format_fragments
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("backend")
+sessionlog.install()  # журнал обработки по сессиям — вкладка «Логи»
 
 app = FastAPI(title="Стенд предпилотного тестирования — API", version="0.1.0")
 
@@ -159,6 +160,7 @@ def delete_session(session_id: str):
     _get(session_id)
     storage.delete_session(session_id)
     shutil.rmtree(UPLOAD_DIR / session_id, ignore_errors=True)
+    sessionlog.forget(session_id)
     return Response(status_code=204)
 
 
@@ -292,6 +294,13 @@ def _save_chat_call(session_id: str, mode: str, question: str, ctx: dict, result
         storage.save_llm_calls(session_id, storage.new_id("run"), label, [entry])
     except Exception:
         log.warning("не удалось сохранить запрос чата", exc_info=True)
+
+
+@app.get("/api/sessions/{session_id}/logs")
+def session_logs(session_id: str, after: int = Query(0, ge=0)):
+    """Журнал обработки анкеты: строки с seq > after. Фронтенд опрашивает, пока идёт обработка."""
+    _get(session_id)
+    return sessionlog.get(session_id, after)
 
 
 @app.get("/api/sessions/{session_id}/llm-calls")

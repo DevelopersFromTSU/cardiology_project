@@ -610,6 +610,29 @@ export const mockClient: ApiClient = {
     }
   },
 
+  async getLogs(sessionId, after = 0) {
+    await latency();
+    findSession(sessionId);
+    if (!(db.drafts[sessionId] ?? []).length) return { lines: [], next: after };
+    const t = Date.now() / 1000 - 600;
+    const msgs: [string, string][] = [
+      ['INFO', '──── Обработка начата ────'],
+      ['INFO', 'Файл «anketa.txt»: разбор текста'],
+      ['INFO', 'Анкета прочитана (4312 символов). Модель: qwen3.8-27b (локально)'],
+      ['INFO', 'Шаг 1/4. Извлечение фактов из анкеты — запрос к модели…'],
+      ['INFO', 'Факты получены: 41.2 с, ответ 812 ток., окончание: stop'],
+      ['INFO', 'Шаг 2/4. Поиск по клиническим рекомендациям: 6 целей'],
+      ['INFO', '  [1/6] Жалобы: боль в груди — 4 фрагм., 62.0 с'],
+      ['WARNING', 'Черновик неполный: нет разделов 7, 8 — повторный запрос'],
+      ['INFO', 'Шаг 4/4. Проверка цитат: 24 тезиса, 19 цитат, не подтверждено тезисов: 1'],
+      ['INFO', 'Готово: 24 тезиса, всего 9.8 мин'],
+    ];
+    const lines = msgs
+      .map(([level, msg], i) => ({ seq: i + 1, ts: t + i * 50, level, source: 'pipeline', msg }))
+      .filter((l) => l.seq > after);
+    return { lines, next: lines.at(-1)?.seq ?? after };
+  },
+
   async getLlmCalls(sessionId) {
     await latency();
     findSession(sessionId);

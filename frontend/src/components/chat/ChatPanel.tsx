@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowUpToLine, BookOpen, ClipboardList, MessageSquareText, Send, Square } from 'lucide-react';
+import { ArrowUpToLine, BookOpen, ClipboardList, MessageSquareText, ScrollText, Send, Square } from 'lucide-react';
 import type { ChatMode, Session } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -7,6 +7,7 @@ import { SkeletonLines } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MessageItem } from './MessageItem';
 import { ExportMenu } from './ExportMenu';
+import { LogsPanel } from '@/components/logs/LogsPanel';
 import { useMessages } from '@/hooks/queries';
 import { mergeMessages, useChatStream } from '@/hooks/useChatStream';
 import { useUi } from '@/store/ui';
@@ -22,6 +23,8 @@ export function ChatPanel({ session }: { session: Session }) {
   const listRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const [showTop, setShowTop] = useState(false);
+  // окно чата можно сменить на журнал обработки (удобно, пока анкета обрабатывается)
+  const [view, setView] = useState<'chat' | 'logs'>('chat');
 
   const messages = mergeMessages(serverMsgs ?? [], stream, mode);
   const lastContent = messages.at(-1)?.content.length ?? 0;
@@ -30,7 +33,7 @@ export function ChatPanel({ session }: { session: Session }) {
   useLayoutEffect(() => {
     const el = listRef.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [messages.length, lastContent, mode]);
+  }, [messages.length, lastContent, mode, view]);
 
   useEffect(() => {
     stick.current = true;
@@ -62,17 +65,21 @@ export function ChatPanel({ session }: { session: Session }) {
     <section className="flex h-full min-h-0 flex-col" aria-label={ru.layout.chat}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
         <div role="radiogroup" aria-label="Режим чата" className="inline-flex gap-1 rounded-lg bg-muted p-1">
-          <ModeButton active={mode === 'draft'} onClick={() => setMode(session.id, 'draft')}>
+          <ModeButton active={view === 'chat' && mode === 'draft'} onClick={() => { setView('chat'); setMode(session.id, 'draft'); }}>
             <ClipboardList />
             {ru.chat.modeDraft}
           </ModeButton>
-          <ModeButton active={mode === 'qa'} onClick={() => setMode(session.id, 'qa')}>
+          <ModeButton active={view === 'chat' && mode === 'qa'} onClick={() => { setView('chat'); setMode(session.id, 'qa'); }}>
             <BookOpen />
             {ru.chat.modeQa}
           </ModeButton>
+          <ModeButton active={view === 'logs'} onClick={() => setView('logs')}>
+            <ScrollText />
+            {ru.chat.modeLogs}
+          </ModeButton>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {showTop && (
+          {view === 'chat' && showTop && (
             <Button
               variant="secondary"
               onClick={() => listRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -85,6 +92,12 @@ export function ChatPanel({ session }: { session: Session }) {
         </div>
       </div>
 
+      {view === 'logs' ? (
+        <div className="min-h-0 flex-1">
+          <LogsPanel session={session} />
+        </div>
+      ) : (
+      <>
       <div ref={listRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto px-3 py-4">
         {mode === 'qa' && (
           <div className="mb-4 flex items-center gap-3" role="separator">
@@ -137,6 +150,8 @@ export function ChatPanel({ session }: { session: Session }) {
           )}
         </div>
       </div>
+      </>
+      )}
     </section>
   );
 }

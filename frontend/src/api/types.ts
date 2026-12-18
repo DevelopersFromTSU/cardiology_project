@@ -8,6 +8,21 @@
 
 export type SessionStatus = 'created' | 'processing' | 'ready' | 'error';
 export type ChatMode = 'draft' | 'qa';
+
+/** Строка журнала обработки анкеты (GET /sessions/{id}/logs) */
+export interface LogLine {
+  seq: number;
+  /** unix-время, секунды */
+  ts: number;
+  level: 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL' | string;
+  source: string;
+  msg: string;
+}
+export interface SessionLogs {
+  lines: LogLine[];
+  /** seq последней строки — передать как after в следующем запросе */
+  next: number;
+}
 export type ErrorTag =
   | 'hallucination'
   | 'wrong_citation'
