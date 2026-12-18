@@ -35,6 +35,14 @@ _conn.executescript(
         session_id TEXT PRIMARY KEY,
         statements TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS llm_calls (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL,
+        run_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        data TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_llm_calls_session ON llm_calls(session_id, created_at);
     CREATE TABLE IF NOT EXISTS batches (
         id TEXT PRIMARY KEY,
         created_at TEXT NOT NULL,
@@ -129,6 +137,7 @@ def delete_session(sid: str) -> None:
         _conn.execute("DELETE FROM sessions WHERE id=?", (sid,))
         _conn.execute("DELETE FROM messages WHERE session_id=?", (sid,))
         _conn.execute("DELETE FROM drafts WHERE session_id=?", (sid,))
+        _conn.execute("DELETE FROM llm_calls WHERE session_id=?", (sid,))
         _conn.commit()
 
 
@@ -177,6 +186,30 @@ def save_draft(sid: str, statements: list[dict]) -> None:
             (sid, json.dumps(statements, ensure_ascii=False)),
         )
         _conn.commit()
+
+
+# ---------- полные запросы к модели (режим «Исследователь») ----------
+
+def save_llm_calls(sid: str, run_id: str, run_label: str, calls: list[dict]) -> None:
+    if not calls:
+        return
+    ts = now_iso()
+    with _lock:
+        for i, c in enumerate(calls):
+            data = {**c, "runId": run_id, "runLabel": run_label}
+            _conn.execute(
+                "INSERT INTO llm_calls(id, session_id, run_id, created_at, data) VALUES(?,?,?,?,?)",
+                (new_id("call"), sid, run_id, f"{ts}#{i:03d}", json.dumps(data, ensure_ascii=False)),
+            )
+        _conn.commit()
+
+
+def list_llm_calls(sid: str) -> list[dict]:
+    with _lock:
+        rows = _conn.execute(
+            "SELECT id, data FROM llm_calls WHERE session_id=? ORDER BY created_at, rowid", (sid,)
+        ).fetchall()
+    return [{"id": r["id"], **json.loads(r["data"])} for r in rows]
 
 
 # ---------- пакеты ----------

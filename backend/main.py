@@ -19,12 +19,13 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
-from . import drafting, exporting, llm, processing, providers, rag, storage
+from . import drafting, exporting, llm, processing, providers, rag, report, sessionlog, storage
 from .config import ALLOWED_EXT, CHAT_TOP_K, DRAFT_TOP_K, FAKE_LLM, FAKE_RAG, MAX_FILE_MB, UPLOAD_DIR
 from .prompts import DRAFT_CHAT_PROMPT, QA_PROMPT, format_fragments
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("backend")
+sessionlog.install()  # журнал обработки по сессиям — вкладка «Логи»
 
 app = FastAPI(title="Стенд предпилотного тестирования — API", version="0.1.0")
 
@@ -159,6 +160,7 @@ def delete_session(session_id: str):
     _get(session_id)
     storage.delete_session(session_id)
     shutil.rmtree(UPLOAD_DIR / session_id, ignore_errors=True)
+    sessionlog.forget(session_id)
     return Response(status_code=204)
 
 
@@ -284,6 +286,29 @@ def _chat_prompt(session: dict, mode: str, question: str, chunks: list[dict]) ->
     return "\n\n".join(parts), (DRAFT_CHAT_PROMPT if mode == "draft" else QA_PROMPT)
 
 
+def _save_chat_call(session_id: str, mode: str, question: str, ctx: dict, result, error=None) -> None:
+    try:
+        entry = llm.call_entry("chat_draft" if mode == "draft" else "chat_qa", ctx["system"], ctx["prompt"],
+                               result, error, temperature=0.2)
+        label = "Вопрос: " + (question if len(question) <= 60 else question[:57] + "…")
+        storage.save_llm_calls(session_id, storage.new_id("run"), label, [entry])
+    except Exception:
+        log.warning("не удалось сохранить запрос чата", exc_info=True)
+
+
+@app.get("/api/sessions/{session_id}/logs")
+def session_logs(session_id: str, after: int = Query(0, ge=0)):
+    """Журнал обработки анкеты: строки с seq > after. Фронтенд опрашивает, пока идёт обработка."""
+    _get(session_id)
+    return sessionlog.get(session_id, after)
+
+
+@app.get("/api/sessions/{session_id}/llm-calls")
+def list_llm_calls(session_id: str):
+    _get(session_id)
+    return {"enabled": llm.log_prompts_enabled(), "items": storage.list_llm_calls(session_id)}
+
+
 @app.post("/api/sessions/{session_id}/chat")
 async def chat(session_id: str, body: ChatIn):
     session = _get(session_id)
@@ -300,6 +325,8 @@ async def chat(session_id: str, body: ChatIn):
         "content": "", "createdAt": storage.now_iso(), "status": "streaming",
     }
 
+    call_ctx: dict = {}
+
     async def events():
         started = time.perf_counter()
         ttft_ms = None
@@ -315,6 +342,7 @@ async def chat(session_id: str, body: ChatIn):
             yield _sse("chunks", {"chunks": chunks})
 
             prompt, system = _chat_prompt(session, body.mode, question, chunks)
+            call_ctx["prompt"], call_ctx["system"] = prompt, system
             gen = llm.stream(prompt, system)
             t_g = time.perf_counter()
             result = None
@@ -338,6 +366,7 @@ async def chat(session_id: str, body: ChatIn):
                 "generationMs": generation_ms, "verificationMs": verification_ms,
             }
             msg["usage"] = (result or {}).get("usage")
+            _save_chat_call(session_id, body.mode, question, call_ctx, result)
             msg["status"] = "done"
             msg["chunkRefs"] = chunks
             storage.save_message(msg)
@@ -362,6 +391,8 @@ async def chat(session_id: str, body: ChatIn):
             raise
         except Exception as e:
             log.exception("chat failed")
+            if call_ctx.get("prompt"):
+                _save_chat_call(session_id, body.mode, question, call_ctx, None, e)
             if not finished:
                 msg["status"] = "error"
                 msg["error"] = str(e)
@@ -472,6 +503,21 @@ def _build(reports, fmt: str) -> bytes:
 def export_session(session_id: str, format: Literal["docx", "txt"] = "docx"):
     s = _get(session_id)
     return _file_response(_build([(s["title"], storage.get_draft(session_id))], format), format, s["title"])
+
+
+@app.get("/api/sessions/{session_id}/report")
+def session_report(session_id: str, parts: str = "draft,sources,metrics,llm", format: Literal["md", "json"] = "md"):
+    """Выгрузка для анализа: черновик, источники и цитаты, метрики, полные запросы к модели."""
+    from urllib.parse import quote
+
+    s = _get(session_id)
+    sel = tuple(p for p in parts.split(",") if p in report.ALL_PARTS) or report.ALL_PARTS
+    data = report.build(session_id, sel, format)
+    suffix = "" if set(sel) == set(report.ALL_PARTS) else " (" + ", ".join(sel) + ")"
+    media = "application/json; charset=utf-8" if format == "json" else "text/markdown; charset=utf-8"
+    name = f"{s['title']} — отчёт{suffix}.{format}"
+    return Response(content=data, media_type=media,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
 
 
 @app.get("/api/batches/{batch_id}/export")

@@ -6,7 +6,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import drafting, storage
+from . import drafting, llm, sessionlog, storage
 from .config import UPLOAD_DIR
 from .parsing import ParseError, extract_text
 
@@ -35,6 +35,12 @@ def _set_file(session_id: str, file_id: str, **fields) -> None:
 
 
 def _run(session_id: str) -> None:
+    with sessionlog.bind(session_id):
+        _run_bound(session_id)
+
+
+def _run_bound(session_id: str) -> None:
+    sessionlog.step("──── Обработка начата ────")
     try:
         _process(session_id)
     except Exception:  # чтобы ошибка не потерялась в потоке
@@ -61,11 +67,13 @@ def _process(session_id: str) -> None:
 
     for f in pending:
         started = time.perf_counter()
+        sessionlog.step("Файл «%s»: разбор текста", f["name"])
         _set_file(session_id, f["id"], status="uploading")
         _set_file(session_id, f["id"], status="parsing")
         try:
             text = extract_text(file_path(session_id, f))
         except ParseError as e:
+            sessionlog.warn("Файл «%s» не разобран: %s", f["name"], e)
             _set_file(session_id, f["id"], status="error", error=str(e),
                       processingMs=int((time.perf_counter() - started) * 1000))
             continue
@@ -80,11 +88,20 @@ def _process(session_id: str) -> None:
             continue
 
         _set_file(session_id, f["id"], status="generating")
+        sessionlog.step("Анкета прочитана (%d символов). Модель: %s", len(text), _model_name())
+        calls: list[dict] = []
         try:
             sess = storage.get_session(session_id)
             texts = sess["_ctx"].get("texts", {})
             extras = [t for fid, t in texts.items() if fid != questionnaire_id]
-            result = drafting.build_draft(text, extras)
+            try:
+                with llm.capture() as calls:
+                    result = drafting.build_draft(text, extras)
+            finally:  # запросы сохраняем и при ошибке — по ним видно, что ушло в модель
+                try:
+                    storage.save_llm_calls(session_id, storage.new_id("run"), "Черновик по анкете", calls)
+                except Exception:
+                    log.warning("не удалось сохранить запросы к модели\n%s", traceback.format_exc())
         except Exception as e:
             log.error("draft generation failed: %s\n%s", e, traceback.format_exc())
             _set_file(session_id, f["id"], status="error",
@@ -93,6 +110,10 @@ def _process(session_id: str) -> None:
             continue
 
         storage.save_draft(session_id, result["statements"])
+        sessionlog.step("Готово: %d тезисов, всего %.1f мин", len(result["statements"]),
+                        (time.perf_counter() - started) / 60)
+        if result.get("warning"):
+            sessionlog.warn(result["warning"])
 
         def save_ctx(sess):
             sess["_ctx"]["facts"] = result["facts"]
@@ -104,16 +125,26 @@ def _process(session_id: str) -> None:
             "sessionId": session_id,
             "role": "system",
             "mode": "draft",
-            "content": "Анкета обработана, черновик готов",
+            "content": result.get("warning") or "Анкета обработана, черновик готов",
+            "warning": result.get("warning"),
             "createdAt": storage.now_iso(),
             "status": "done",
             "usage": result["usage"],
             "timing": result["timing"],
             "chunkRefs": result["chunks"],
             "verification": "ok" if all(st["verification"] != "failed" for st in result["statements"]) else "failed",
+            **({"finishReason": result["finishReason"]} if result.get("finishReason") else {}),
         })
         _set_file(session_id, f["id"], status="ready",
                   processingMs=int((time.perf_counter() - started) * 1000))
+
+
+def _model_name() -> str:
+    try:
+        info = llm.provider_info()
+        return f"{info.get('model') or '?'} ({info.get('name') or info.get('provider') or '?'})"
+    except Exception:
+        return "?"
 
 
 def recover_after_restart() -> None:

@@ -4,15 +4,29 @@ from datetime import datetime
 
 VERDICT = {"correct": "верно", "error": "ошибка"}
 
+STATUS = ("Статус: предварительная запись, сформированная ИИ на основании анкеты пациента. Не является результатом "
+          "очного осмотра. Требует проверки, дополнения и утверждения лечащим врачом.")
+
+
+# Номера КР в рубрикаторе Минздрава (из эталонных записей врача); для остальных книг номер не указываем
+KR_ID = {
+    "Инфаркт миокарда без подъема сегмента ST РКО 2024": "КР Минздрава РФ «Острый коронарный синдром без подъема сегмента ST», 2024, ID 154_4",
+    "Ишемическая болезнь сердца 2024 РКО": "КР Минздрава РФ «Стабильная ишемическая болезнь сердца», 2024, ID 155_2",
+    "Хроническая сердечная недостаточность 2024 РКО": "КР Минздрава РФ «Хроническая сердечная недостаточность», 2024, ID 156_2",
+    "Артериальная гипертония 2024 РКО": "КР Минздрава РФ «Артериальная гипертензия у взрослых», 2024, ID 62_3",
+}
+
 
 def _cite_line(c: dict) -> str:
-    clause = f", п. {c['clause']}" if c.get("clause") else ""
-    return f"{c['documentTitle']}, стр. {c['page']}{clause}"
+    doc = KR_ID.get(c["documentTitle"], c["documentTitle"])
+    clause = f", раздел {c['clause']}" if c.get("clause") else ""
+    return f"{doc}{clause}, с. {c['page']}"
 
 
 def _report_lines(title: str, statements: list[dict]) -> list[tuple[str, str]]:
     """[(style, text)] — общий список для txt и docx"""
-    out = [("h1", f"Черновик протокола осмотра — {title}"), ("date", f"Дата: {datetime.now():%d.%m.%Y}")]
+    out = [("h1", f"Черновик предварительной записи кардиолога — {title}"),
+           ("date", f"Дата: {datetime.now():%d.%m.%Y}"), ("status", STATUS)]
     if not statements:
         out.append(("p", "Черновик отсутствует."))
     section = None
@@ -27,8 +41,8 @@ def _report_lines(title: str, statements: list[dict]) -> list[tuple[str, str]]:
             out.append(("meta", f"Разметка: {VERDICT.get(fb['verdict'], fb['verdict'])}{tags}"))
             if fb.get("comment"):
                 out.append(("meta", f"Комментарий: {fb['comment']}"))
-        if not s.get("citations"):
-            out.append(("meta", "Цитаты: нет"))
+        if not s.get("citations") and s.get("kind") == "recommendation":
+            out.append(("meta", "Источник: не указан"))
         for c in s.get("citations") or []:
             out.append(("cite", _cite_line(c)))
             out.append(("quote", f"«{c.get('quote', '')}»"))
@@ -41,7 +55,9 @@ def build_txt(reports: list[tuple[str, list[dict]]]) -> bytes:
         lines = []
         for style, text in _report_lines(title, statements):
             if style == "h2":
-                lines.append(f"\n{text.upper()}")
+                lines.append(f"\n{text}")
+            elif style == "status":
+                lines.append(text)
             elif style in ("meta", "cite"):
                 lines.append(f"   {'— ' if style == 'cite' else ''}{text}")
             elif style == "quote":
@@ -70,6 +86,10 @@ def build_docx(reports: list[tuple[str, list[dict]]]) -> bytes:
                 doc.add_heading(text, level=2)
             elif kind == "date":
                 doc.add_paragraph().add_run(text).italic = True
+            elif kind == "status":
+                r = doc.add_paragraph().add_run(text)
+                r.bold = True
+                r.font.size = Pt(11)
             elif kind == "st":
                 p = doc.add_paragraph()
                 p.paragraph_format.space_before = Pt(8)

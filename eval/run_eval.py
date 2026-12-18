@@ -17,6 +17,39 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "eval" / "runs"
 
 
+STEP_NAMES = {
+    "facts": "1. Извлечение фактов из анкеты",
+    "rewrite": "2. Переписывание поискового запроса",
+    "draft": "3. Черновик",
+    "draft_retry": "3а. Черновик, повтор (ответ был не JSON)",
+}
+
+
+def write_prompt_log(path: Path, name: str, calls: list) -> None:
+    """Читаемая копия всего, что ушло в модель и что она вернула: eval/runs/<прогон>/<анкета>.llm.md"""
+    if not calls:
+        return
+    fence = "````"
+    lines = [f"# Запросы к модели — {name}", "",
+             "Каждый вызов: системная инструкция (промпт), сообщение и ответ модели — дословно.", ""]
+    for c in calls:
+        title = STEP_NAMES.get(c.get("step"), c.get("step") or "вызов")
+        lines += [f"## {title}", "",
+                  f"- Модель: {c.get('model') or '—'} ({c.get('provider') or '—'}), "
+                  f"температура {c.get('temperature')}, предел ответа {c.get('maxTokens', '—')}",
+                  f"- Токены: запрос {c.get('promptTokens', 0)}, ответ {c.get('completionTokens', 0)}; "
+                  f"время {round((c.get('ms') or 0) / 1000)} с; символов в запросе {c.get('promptChars', 0)}"]
+        if c.get("error"):
+            lines.append(f"- **Ошибка:** {c['error']}")
+        if "system" not in c:
+            lines += ["", "_Тексты не сохранялись (LLM_LOG_PROMPTS=0)._", ""]
+            continue
+        for head, key in (("Системная инструкция", "system"), ("Сообщение", "prompt"), ("Ответ модели", "answer")):
+            lines += ["", f"### {head}", "", fence + "text", c.get(key) or "", fence]
+        lines.append("")
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--label", required=True, help="имя прогона, папка в eval/runs/")
@@ -26,9 +59,19 @@ def main() -> None:
     p.add_argument("--force", action="store_true", help="перезаписать готовые результаты")
     p.add_argument("--provider", help="id провайдера из интерфейса (по умолчанию — выбранный там сейчас)")
     p.add_argument("--model", help="модель из списка провайдера (по умолчанию выбранная в интерфейсе)")
+    p.add_argument("--only", nargs="+", metavar="АНКЕТА", help="только эти анкеты, например: anketa_01")
+    p.add_argument("--limit", type=int, help="взять только первые N анкет")
     p.add_argument("--allow-cloud", action="store_true", help="разрешить облачную модель (по умолчанию только local)")
+    p.add_argument("--query-mode", choices=["intents", "llm"],
+                   help="поиск: intents — запросы с целями по правилам (по умолчанию), llm — один запрос от модели")
     args = p.parse_args()
 
+    import os
+
+    if args.reuse:  # из старого прогона берётся один запрос модели — значит, режим llm
+        os.environ["RAG_QUERY_MODE"] = "llm"
+    elif args.query_mode:
+        os.environ["RAG_QUERY_MODE"] = args.query_mode
     from backend import config, drafting, llm, providers, rag
     from backend.prompts import FACTS_PROMPT
 
@@ -62,6 +105,19 @@ def main() -> None:
     if not files:
         sys.exit(f"Нет анкет anketa_*.txt в {args.questionnaires}")
 
+    if args.only:
+        wanted = {w.removesuffix(".txt") for w in args.only}
+        files = [f for f in files if f.stem in wanted]
+        if not files:
+            sys.exit(f"Среди анкет нет: {', '.join(args.only)}")
+    if args.limit:
+        files = files[:args.limit]
+
+    try:  # журнал вызовов модели (токены переписывания запроса не попадают в usage черновика)
+        from pipeline.pipeline3_retrieve import llm_client
+    except Exception:
+        llm_client = None
+
     out_dir = RUNS / args.label
     out_dir.mkdir(parents=True, exist_ok=True)
     original_generate, original_rewrite = llm.generate, rag.rewrite_query
@@ -87,15 +143,27 @@ def main() -> None:
                 rag.rewrite_query = lambda facts, _q=old["query"]: _q
 
             print(f"{f.stem}: прогон...", flush=True)
-            result = drafting.build_draft(f.read_text(encoding="utf-8-sig"), [])
+            if llm_client:
+                llm_client.reset_calls()
+            full_calls: list = []
+            try:
+                with llm.capture() as full_calls:
+                    result = drafting.build_draft(f.read_text(encoding="utf-8-sig"), [])
+            finally:  # полный запрос сохраняем и при ошибке — по нему видно, что ушло в модель
+                write_prompt_log(out_dir / f"{f.stem}.llm.md", f.stem, full_calls)
+            result["calls"] = llm_client.calls_snapshot() if llm_client else []
+            result["llmCalls"] = full_calls
             result["meta"] = {
                 "questionnaire": f.name,
                 "date": datetime.now().isoformat(timespec="seconds"),
                 "provider": info["provider"],
                 "providerName": info["name"],
                 "model": info["model"],
+                "cloud": bool(info.get("cloud")),
                 "collection": collection,
                 "topK": config.DRAFT_TOP_K,
+                "queryMode": os.getenv("RAG_QUERY_MODE") or "intents",
+                "reranker": os.getenv("RERANKER_MODEL") or "BAAI/bge-reranker-v2-m3",
                 "reusedFrom": args.reuse,
             }
             out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -1,7 +1,6 @@
 import os
 import re
 import math
-import requests
 from pathlib import Path
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient
@@ -9,6 +8,11 @@ from qdrant_client import models
 from sentence_transformers import CrossEncoder
 from FlagEmbedding import BGEM3FlagModel
 import time
+
+try:
+    from .llm_client import llm_generate
+except ImportError:  # запуск как скрипта / импорт без пакета
+    from llm_client import llm_generate
 
 # 1. Поиск .env в корне проекта
 BASE_DIR = Path(__file__).resolve().parent
@@ -34,6 +38,11 @@ qdrant = QdrantClient(url=os.getenv("QDRANT_URL", "http://127.0.0.1:6333"))
 COLLECTION_NAME = os.getenv("COLLECTION_NAME", "medical_docs")
 
 # 2. Ленивая инициализация моделей
+# Реранкер многоязычный: прежний bge-reranker-base обучен на английском и китайском и на русских КР
+# почти не различал фрагменты (проба 14.12: ни раздела о госпитализации при ОКС в выдаче).
+# Сменить для сравнения: RERANKER_MODEL=<имя на Hugging Face> в .env.
+DEFAULT_RERANKER = "BAAI/bge-reranker-v2-m3"
+RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES") or 80)
 _model = None
 _reranker = None
 
@@ -46,87 +55,61 @@ def get_models():
         _model = BGEM3FlagModel('BAAI/bge-m3', use_fp16=True)
     if _reranker is None:
         print("⏳ [Lazy Load] Загрузка реранкера Cross-Encoder...")
-        _reranker = CrossEncoder('BAAI/bge-reranker-base')
+        name = (os.getenv("RERANKER_MODEL") or DEFAULT_RERANKER).strip()
+        print(f"   реранкер: {name}")
+        # max_length 512: фрагменты КР короче, а на процессоре длина входа определяет время
+        _reranker = CrossEncoder(name, max_length=int(os.getenv("RERANKER_MAX_LENGTH") or 512))
     return _model, _reranker
 
 
 def logit_to_percentage(score: float) -> float:
-    """Преобразует сырой логит реранкера в проценты от 0 до 100 через сигмоиду."""
-    probability = 1 / (1 + math.exp(-score))
+    """Оценка реранкера в проценты 0–100.
+    CrossEncoder из sentence-transformers для моделей с одним выходом уже применяет сигмоиду и отдаёт 0..1;
+    раньше сигмоида применялась второй раз, и все оценки сжимались в 50–73 %. Сырой логит (вне 0..1)
+    по-прежнему переводим сигмоидой."""
+    s = float(score)
+    probability = s if 0.0 <= s <= 1.0 else 1 / (1 + math.exp(-s))
     return round(probability * 100, 2)
 
 
 def rewrite_patient_query(patient_text: str, max_retries: int = 20) -> str:
-    api_key = os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        raise ValueError("Критическая ошибка: Не задан GOOGLE_API_KEY в окружении.")
-
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-    headers = {"Content-Type": "application/json"}
-
     SYSTEM_REWRITE_INSTRUCTION = """
-    Ты — ведущий медицинский информатик кардиологических клинических рекомендаций.
-    Твоя задача — трансформировать анамнез пациента в сверхточный поисковый запрос для гибридного поиска (Dense + BM25) по библиотеке из 10 руководств РКО (АГ, ИБС, ОКС, ХСН, нарушения ритма и проводимости, пороки, дислипидемии, тромбоэмболии).
+    Ты помогаешь искать по 10 клиническим рекомендациям РКО по кардиологии (АГ, ИБС, ОКС, ХСН, нарушения ритма
+    и проводимости, дислипидемии). Перепиши жалобы и данные пациента в поисковый запрос медицинскими терминами.
 
-    ПРАВИЛА ПОСТРОЕНИЯ ЗАПРОСА:
+    ПРАВИЛА:
+    - Описывай то, что есть у пациента: симптомы, их характер, давность и динамику, условия возникновения,
+      важные числа (АД, ЧСС, возраст), принимаемые препараты.
+    - Если симптомы новые, нарастают, возникают в покое или длятся долго — добавь слова о неотложных состояниях
+      и показаниях к госпитализации.
+    - НЕ ставь диагноз и функциональный класс, НЕ добавляй шкалы и группы препаратов, которых нет в данных.
+    - Не используй общие слова «клинические рекомендации», «РКО», «пациент», «протокол».
 
-    1. ПЕРЕВОДИ ЖАЛОБЫ В АКАДЕМИЧЕСКИЕ СИНДРОМЫ (любая нозология из 10 книг):
-       - Определи ведущую патологию и сформулируй её строгим термином с указанием степени/класса тяжести:
-         * АГ: степень по наивысшему показателю (1, 2 или 3 степень при ДАД ≥110), кризовое течение.
-         * ИБС / боли в груди: стабильная стенокардия (ФК I–IV), ОКС, безболевая ишемия.
-         * Аритмии: фибрилляция/трепетание предсердий, пароксизмальная тахикардия, экстрасистолия.
-         * Брадиаритмии / обмороки: СССУ, АВ-блокада (I–III степени), синдром МАС, синкопе.
-         * Одышка / застой: хроническая сердечная недостаточность (СНнФВ, СНсФВ, ФК NYHA I–IV).
-         * Пороки и другие состояния: аортальный/митральный стеноз/недостаточность, ТЭЛА, кардиомиопатия.
-
-    2. ЧИСЛА И ДЕМОГРАФИЯ:
-       - Включай точные пиковые цифры гемодинамики без знаков препинания (например: «158 130», «ЧСС 45», «ЧСС 160»).
-       - Указывай возраст или демографическую категорию («60 лет», «пожилые», «молодой возраст»).
-
-    3. ДИНАМИЧЕСКИЙ ПОДБОР ШКАЛ И КЛАССОВ ТЕРАПИИ:
-       - Автоматически добавь профильную шкалу под выявленный синдром (SCORE2, SCORE2-OP, CHA2DS2-VASc, HAS-BLED, NYHA, CCS, GRACE).
-       - Добавь профильные фармакотерапевтические группы (например: иРААС, БРА, иАПФ, дигидропиридиновые АК, петлевые диуретики, АРНИ, иНГЛТ-2, ПОАК, статины, антиаритмики I/III классов).
-
-    4. СТРОГИЙ ЗАПРЕТ НА МЕТА-МУСОР:
-       - Категорически ЗАПРЕЩЕНО использовать слова: «клинические», «рекомендации», «РКО», «Минздрав», «диагностика», «лечение», «тактика», «пациент», «алгоритм», «протокол». Они присутствуют на каждой странице и сбивают ранжирование!
-
-    ФОРМАТ ВЫВОДА:
-    Связная концентрированная строка из 15–25 медицинских терминов, групп препаратов, шкал и чисел, объединенных в клиническую логику синдрома. Без вводных фраз и пояснений.
+    ФОРМАТ: одна строка, 15–30 слов, без пояснений.
     """
-
-    payload = {
-        "system_instruction": {"parts": [{"text": SYSTEM_REWRITE_INSTRUCTION}]},
-        "contents": [{"role": "user", "parts": [{"text": patient_text}]}],
-        "generationConfig": {"temperature": 0.1}
-    }
 
     attempt = 1
     while attempt <= max_retries:
         try:
-            print(f"🔄 [Rewriter] Попытка генерации поискового запроса ({attempt}/{max_retries})...")
-            res = requests.post(url, headers=headers, json=payload, timeout=30)
-
-            # Если вернулась ошибка со стороны API (429 лимит, 503 сбой сервера, 404 и т.д.)
-            if res.status_code != 200:
-                print(f"⚠️ [Rewriter] Сервер API вернул статус {res.status_code}: {res.text}")
-                time.sleep(5)
-                attempt += 1
-                continue
-
-            data = res.json()
-            candidates = data.get("candidates", [])
-            if candidates and "content" in candidates[0]:
-                parts = candidates[0]["content"].get("parts", [])
-                if parts and "text" in parts[0]:
-                    rewritten = parts[0]["text"].strip()
-                    clean_query = " ".join(rewritten.split())
-                    print(f"✅ [Rewriter] Поисковый запрос успешно сформирован: {clean_query}")
-                    return clean_query
-
-        except requests.exceptions.RequestException as e:
-            # Перехват только сетевых таймаутов/разрывов сокета для ухода на повтор, БЕЗ возврата заглушек
-            print(f"⚠️ [Rewriter] Ошибка сети при обращении к LLM (попытка {attempt}): {e}")
+            print(f"🔄 [Rewriter] Попытка генерации поискового запроса через LLM ({attempt}/{max_retries})...")
+            result = llm_generate(
+                prompt=patient_text,
+                system=SYSTEM_REWRITE_INSTRUCTION,
+                temperature=0.1,
+            )
+            clean_query = " ".join(result.text.split())
+            if clean_query:
+                print(
+                    f"✅ [Rewriter] Поисковый запрос сформирован ({result.model}, "
+                    f"{result.total_tokens} tok, {result.total_ms} мс): {clean_query}"
+                )
+                return clean_query
+            print("⚠️ [Rewriter] LLM вернула пустой ответ")
+        except ValueError:
+            raise  # нет ключа — повторять бессмысленно
+        except Exception as e:
+            # Сеть, лимиты (429), сбои сервера — уходим на повтор, БЕЗ возврата заглушек
+            print(f"⚠️ [Rewriter] Ошибка при обращении к LLM (попытка {attempt}): {e}")
 
         time.sleep(5)
         attempt += 1
@@ -151,11 +134,11 @@ def hybrid_search(search_query: str, top_k: int = 30, expand_top_neighbors: int 
     response = qdrant.query_points(
         collection_name=COLLECTION_NAME,
         prefetch=[
-            models.Prefetch(query=dense_query, using="dense", limit=80),
-            models.Prefetch(query=sparse_query, using="sparse", limit=80)
+            models.Prefetch(query=dense_query, using="dense", limit=RERANK_CANDIDATES),
+            models.Prefetch(query=sparse_query, using="sparse", limit=RERANK_CANDIDATES)
         ],
         query=models.RrfQuery(rrf=models.Rrf()),
-        limit=80,
+        limit=RERANK_CANDIDATES,
         with_payload=True
     )
 
@@ -228,7 +211,9 @@ def hybrid_search(search_query: str, top_k: int = 30, expand_top_neighbors: int 
             retrieved_texts.append({
                 "text": merged_text or payload.get("text", ""),
                 "page": pages_str,
-                "score": logit_to_percentage(score)
+                "score": logit_to_percentage(score),
+                "book": book,
+                "chunk_id": f"{book}:{c_idx}",
             })
 
         else:
@@ -240,7 +225,9 @@ def hybrid_search(search_query: str, top_k: int = 30, expand_top_neighbors: int 
                 retrieved_texts.append({
                     "text": payload.get("text", ""),
                     "page": str(page),
-                    "score": logit_to_percentage(score)
+                    "score": logit_to_percentage(score),
+                    "book": book,
+                    "chunk_id": f"{book}:{c_idx}" if c_idx is not None else str(point_id),
                 })
 
         # Прерываем цикл строго при достижении необходимого top_k

@@ -1,7 +1,8 @@
 """Поиск по клиническим рекомендациям: обёртка над pipeline/pipeline3_retrieve/retriever.py."""
 import re
+import time
 
-from . import providers
+from . import providers, sessionlog
 from .config import FAKE_RAG
 
 
@@ -20,27 +21,88 @@ def rewrite_query(facts: str) -> str:
     return retriever.rewrite_patient_query(facts)
 
 
+def _raw(query: str, top_k: int, expand: int = 3) -> list[dict]:
+    if FAKE_RAG:
+        return _fake_hits(query, top_k)
+    return _retriever().hybrid_search(search_query=query, top_k=top_k, expand_top_neighbors=expand)
+
+
+_SCORE_TABLE = re.compile(r"Шкала SCORE|Условия: \[(Мужчины|Женщины|Легенда риска)")
+
+
+def _norm_text(t: str) -> str:
+    t = re.sub(r"Трактат:[^\n]*", "", t)
+    return re.sub(r"\W+", " ", t).lower().strip()[:300]
+
+
+def search_intents(intents, per_intent_extra: int = 3) -> list[dict]:
+    """Поиск по нескольким запросам с целями (backend/intents.py). Каждая цель получает свою квоту
+    фрагментов; таблицы SCORE отбрасываются (без холестерина и при подозрении на ИБС они только шумят),
+    повторы — и по номеру фрагмента, и по одинаковому тексту из разных книг — убираются.
+    Фрагменты нумеруются подряд; у каждого поле intent / intentLabel."""
+    chunks: list[dict] = []
+    seen_ids, seen_text = set(), set()
+    n = len(intents)
+    for i, it in enumerate(intents, 1):
+        taken = 0
+        t = time.perf_counter()
+        sessionlog.step("  [%d/%d] %s…", i, n, it.label)
+        for h in _raw(it.query, it.quota + per_intent_extra, expand=1):
+            text = h.get("text", "")
+            if _SCORE_TABLE.search(text):
+                continue
+            cid = str(h.get("chunk_id") or "")
+            key = _norm_text(text)
+            if (cid and cid in seen_ids) or key in seen_text:
+                continue
+            seen_ids.add(cid)
+            seen_text.add(key)
+            chunks.append(_chunk(h, len(chunks) + 1, it))
+            taken += 1
+            if taken >= it.quota:
+                break
+        sessionlog.step("  [%d/%d] %s: %d фрагм., %.1f с", i, n, it.label, taken, time.perf_counter() - t)
+    return chunks
+
+
+# заголовок «## 6.1. …» или строка «2.1 Жалобы…» (номер с точкой внутри); «2. Масса тела…» из списков не считаем
+_SECTION_RX = re.compile(r"^\s*(?:#+\s*(\d{1,2}(?:\.\d{1,2}){0,4})|(\d{1,2}(?:\.\d{1,2}){1,4}))\.?\s+([^\n]{3,120})", re.M)
+
+
+def section_of(text: str) -> str | None:
+    """Номер и название раздела КР из первого заголовка во фрагменте («6.1. Показания для госпитализации»).
+    Без заголовка — None (тема фрагмента остаётся в его тексте)."""
+    m = _SECTION_RX.search(re.sub(r"Трактат:[^\n]*", "", text or ""))
+    if not m:
+        return None
+    title = m.group(3).strip().rstrip(".:")
+    return f"{m.group(1) or m.group(2)} «{title[:80]}»"
+
+
+def _chunk(h: dict, rank: int, intent=None) -> dict:
+    book = h.get("book") or "Клинические рекомендации"
+    c = {
+        "chunkId": str(h.get("chunk_id") or f"{book}:{h.get('page')}:{rank}"),
+        "documentTitle": book,
+        "page": str(h.get("page", "—")),
+        "clause": section_of(h.get("text", "")),
+        "score": float(h.get("score", 0.0)),
+        "rank": rank,
+        "text": h.get("text", ""),
+        "cited": False,
+    }
+    if intent is not None:
+        c["intent"] = intent.key
+        c["intentLabel"] = intent.label
+    return c
+
+
 def search(query: str, top_k: int) -> list[dict]:
     """Возвращает ChunkRef[] (camelCase, как ждёт фронтенд), rank с 1, cited=False."""
-    if FAKE_RAG:
-        raw = _fake_hits(query, top_k)
-    else:
-        raw = _retriever().hybrid_search(search_query=query, top_k=top_k)
+    raw = _raw(query, top_k)
     chunks = []
     for i, h in enumerate(raw, start=1):
-        book = h.get("book") or "Клинические рекомендации"
-        chunks.append(
-            {
-                "chunkId": str(h.get("chunk_id") or f"{book}:{h.get('page')}:{i}"),
-                "documentTitle": book,
-                "page": str(h.get("page", "—")),
-                "clause": None,
-                "score": float(h.get("score", 0.0)),
-                "rank": i,
-                "text": h.get("text", ""),
-                "cited": False,
-            }
-        )
+        chunks.append(_chunk(h, i))
     return chunks
 
 

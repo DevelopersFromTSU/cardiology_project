@@ -1,0 +1,4 @@
+{
+  "yandexgpt-lite": {"prompt_per_1m": 0, "completion_per_1m": 0, "currency": "RUB"},
+  "qwen": {"prompt_per_1m": 0, "completion_per_1m": 0, "currency": "USD"}
+}
