@@ -1,8 +1,13 @@
 import os
 import re
+import functools
+import gc
 import math
+import subprocess
+import threading
 from pathlib import Path
 from dotenv import load_dotenv
+import torch
 from qdrant_client import QdrantClient
 from qdrant_client import models
 from sentence_transformers import CrossEncoder
@@ -43,22 +48,67 @@ COLLECTION_NAME = os.getenv("COLLECTION_NAME", "medical_docs")
 # Сменить для сравнения: RERANKER_MODEL=<имя на Hugging Face> в .env.
 DEFAULT_RERANKER = "BAAI/bge-reranker-v2-m3"
 RERANK_CANDIDATES = int(os.getenv("RERANK_CANDIDATES") or 80)
+IDLE_SEC = int(os.getenv("MODELS_IDLE_SEC") or 180)
+_lock = threading.RLock()
+_timer = None
+GPU_NEED_GB = 2.8   # две модели в половинной точности и место для расчёта
 _model = None
 _reranker = None
+_device = None
+
+
+def _free_gb() -> float:
+    """Свободная видеопамять. Через nvidia-smi: на Windows torch не видит, что память занята другой программой."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10)
+        return float(r.stdout.split()[0]) / 1024
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return torch.cuda.mem_get_info()[0] / 2 ** 30
+
+
+def _release():
+    """После простоя освобождает видеопамять для базы знаний (kb/). На карте от 8 ГБ места хватает обоим, там модели остаются."""
+    global _model, _reranker, _device
+    if not torch.cuda.is_available() or torch.cuda.get_device_properties(0).total_memory > 7.5 * 2 ** 30:
+        return
+    with _lock:
+        _model = _reranker = _device = None
+        gc.collect()
+        torch.cuda.empty_cache()
+
+
+def _release_when_idle(fn):
+    @functools.wraps(fn)
+    def wrap(*a, **k):
+        global _timer
+        with _lock:
+            if _timer:
+                _timer.cancel()
+            try:
+                return fn(*a, **k)
+            finally:
+                _timer = threading.Timer(IDLE_SEC, _release)
+                _timer.daemon = True
+                _timer.start()
+    return wrap
 
 
 def get_models():
     """Подгружает модели в память только по требованию и хранит их активными."""
-    global _model, _reranker
+    global _model, _reranker, _device
+    if _device is None:
+        # на видеокарту — только если обе модели поместятся: при переполнении памяти поиск не падает, а замирает на минуты
+        _device = "cuda" if torch.cuda.is_available() and _free_gb() > GPU_NEED_GB else "cpu"
     if _model is None:
-        print("⏳ [Lazy Load] Загрузка BGE-M3 в память...")
-        _model = BGEM3FlagModel('BAAI/bge-m3', use_fp16=True)
+        print(f"⏳ [Lazy Load] Загрузка BGE-M3 в память ({_device})...")
+        _model = BGEM3FlagModel('BAAI/bge-m3', use_fp16=_device == "cuda", devices=_device)
     if _reranker is None:
         print("⏳ [Lazy Load] Загрузка реранкера Cross-Encoder...")
         name = (os.getenv("RERANKER_MODEL") or DEFAULT_RERANKER).strip()
         print(f"   реранкер: {name}")
         # max_length 512: фрагменты КР короче, а на процессоре длина входа определяет время
-        _reranker = CrossEncoder(name, max_length=int(os.getenv("RERANKER_MAX_LENGTH") or 512))
+        _reranker = CrossEncoder(name, max_length=int(os.getenv("RERANKER_MAX_LENGTH") or 512), device=_device,
+                                 model_kwargs={"dtype": torch.float16} if _device == "cuda" else None)
     return _model, _reranker
 
 
@@ -118,6 +168,7 @@ def rewrite_patient_query(patient_text: str, max_retries: int = 20) -> str:
     raise RuntimeError(f"❌ Фатальный сбой: нейросеть не ответила после {max_retries} попыток.")
 
 
+@_release_when_idle
 def hybrid_search(search_query: str, top_k: int = 30, expand_top_neighbors: int = 3):
     embed_model, rerank_model = get_models()
 
@@ -148,7 +199,7 @@ def hybrid_search(search_query: str, top_k: int = 30, expand_top_neighbors: int 
 
     # 2. Ранжирование Cross-Encoder
     pairs = [[search_query, hit.payload.get('text', '')] for hit in candidate_list]
-    rerank_scores = rerank_model.predict(pairs)
+    rerank_scores = rerank_model.predict(pairs, batch_size=8 if _device == "cuda" else 32)
     scored_candidates = sorted(zip(candidate_list, rerank_scores), key=lambda x: x[1], reverse=True)
 
     # 3. Фильтрация дублей страниц + безопасная склейка контекста

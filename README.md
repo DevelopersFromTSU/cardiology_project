@@ -15,10 +15,20 @@
 
 ## Документация
 
+- [docs/TEAM.md](docs/TEAM.md) — **с чего начать**: установка, запуск, работа вдвоём, обмен изменениями.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — как всё устроено: схемы, обработка анкеты, поиск, данные, API.
 - [docs/FILES.md](docs/FILES.md) — все файлы и папки и за что каждый отвечает.
 - [kb/README.md](kb/README.md) — база знаний: обработка книг, сервис, обучение RF-DETR.
 - [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md) — подробности по частям.
+
+## Быстрый старт (Windows)
+
+```powershell
+.\start.ps1               # Qdrant, база знаний, бэкенд, интерфейс; откроет браузер
+.\start.ps1 -Fake         # без моделей: заглушки вместо LLM и поиска
+```
+
+Перед запуском откройте Docker Desktop. Каждый сервис работает в своём окне. Перезапустить — `.\start.ps1 -Restart`, остановить — `.\start.ps1 -Stop`.
 
 ## Быстрый старт (Linux)
 

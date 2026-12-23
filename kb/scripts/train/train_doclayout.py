@@ -5,7 +5,7 @@
 если файла нет в models/doclayout_base, он скачивается один раз (кэш без ссылок, в папку проекта на диске D).
 Прерванное продолжается той же командой (берёт models/<тег>/weights/last.pt)."""
 import os, sys
-_SP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".venv", "Lib", "site-packages")
+_SP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".venv", "Lib", "site-packages")
 if os.path.isdir(_SP) and _SP not in sys.path: sys.path.insert(0, os.path.abspath(_SP))   # пакеты .venv без ручной PYTHONPATH
 os.environ.setdefault("DISABLE_KERNEL_MAPPING", "1")
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")

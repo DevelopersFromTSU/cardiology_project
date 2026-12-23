@@ -1,7 +1,7 @@
 """Сквозной разбор книги: таблицы (названия, сноски, склейка стыков) и картинки/схемы.
 
 Запуск из корня проекта (.venv: pymupdf, torch, peft, bitsandbytes):
-    .venv/Scripts/python.exe scripts/pipeline/run_book.py "книга.pdf" --joints local --vision ollama:qwen3-vl:8b-instruct
+    ../.venv/Scripts/python.exe scripts/pipeline/run_book.py "книга.pdf" --joints local --vision ollama:qwen3-vl:8b-instruct
     --joints  local (адаптер LoRA на Qwen3-4B, --adapter) | gemini | rule (только правила кода)
     --vision  qwen (облако DashScope) | ollama:<модель> | gemini | local | none (только вырезать картинки)
     --stages  tables,figures (по умолчанию оба)

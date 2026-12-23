@@ -15,8 +15,10 @@ bash kb.sh        # Ubuntu
 
 ## Первый запуск на новой машине
 
+Полная инструкция вместе с сайтом и обменом изменениями — [docs/TEAM.md](../docs/TEAM.md).
+
 1. Веса моделей лежат в Git LFS: `git lfs install`, затем `git lfs pull`. Без этого вместо весов будут файлы по 130 байт.
-2. Python 3.11–3.13 и библиотеки: `pip install fastapi uvicorn python-multipart qdrant-client torch transformers peft pymupdf numpy pillow openai rfdetr rapidocr-onnxruntime`. Окружение ищется в `kb/.venv`, затем в `.venv` проекта.
+2. Python 3.13 и библиотеки из `requirements.txt` в корне: одно окружение `.venv` на весь проект, команды — в [docs/TEAM.md](../docs/TEAM.md).
 3. Модели поиска с Hugging Face: `deepvk/USER-bge-m3` и `BAAI/bge-reranker-v2-m3`. Папку с ними укажите в `.env.kb` (`HF_HOME`, образец `.env.kb.example`).
 4. Ключ модели, которая читает картинки и пишет резюме: скопируйте `.env.gemini.example` в `.env.gemini` (или `.env.qwen.example` в `.env.qwen`) и впишите ключ. Без ключа работают просмотр, правка и поиск.
 5. Загрузить книги в Qdrant: `python scripts/report/load_qdrant.py`. На видеокарте это несколько минут, на процессоре заметно дольше.

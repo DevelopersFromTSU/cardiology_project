@@ -7,7 +7,7 @@ import { SkeletonLines } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { MessageItem } from './MessageItem';
 import { ExportMenu } from './ExportMenu';
-import { LogsPanel } from '@/components/logs/LogsPanel';
+import { LogsPanel } from './LogsPanelTemp';
 import { useMessages } from '@/hooks/queries';
 import { mergeMessages, useChatStream } from '@/hooks/useChatStream';
 import { useUi } from '@/store/ui';

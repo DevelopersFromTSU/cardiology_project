@@ -5,8 +5,9 @@ import { cn } from '@/lib/utils';
 import { ru } from '@/i18n/ru';
 
 /**
- * ВРЕМЕННАЯ ЗАМЕНА. Настоящий файл не попал в репозиторий: его скрыло правило «logs/» в .gitignore
- * (коммит 412cf46). Когда автор добавит его (git add -f), этот файл нужно заменить.
+ * ВРЕМЕННАЯ ЗАМЕНА components/logs/LogsPanel.tsx: тот файл не попал в репозиторий, его скрыло правило «logs/»
+ * в .gitignore (коммит 412cf46). Лежит по другому пути, чтобы git не затёр файл автора при смене ветки.
+ * Когда автор добавит свой файл — вернуть импорт в ChatPanel.tsx, а этот удалить.
  */
 export function LogsPanel({ session }: { session: Session }) {
   const [lines, setLines] = useState<LogLine[]>([]);

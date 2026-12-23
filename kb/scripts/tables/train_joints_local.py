@@ -1,7 +1,7 @@
 """Дообучение LoRA на стыках таблиц на своём ноутбуке (4 ГБ видеопамяти): Qwen3-1.7B в 4 бита.
 
 Запуск из корня проекта (нужны torch, transformers, peft, bitsandbytes из .venv):
-    .venv/Scripts/python.exe scripts/tables/train_joints_local.py --data v8 --out models/joints_v8_q17
+    ../.venv/Scripts/python.exe scripts/tables/train_joints_local.py --data v8 --out models/joints_v8_q17
 Модель берётся из кэша Hugging Face (HF_HOME), при первом запуске скачивается (~4 ГБ).
 После КАЖДОГО прохода адаптер сохраняется в <out>/epoch_N, а лог — в <out>/log.txt: остановить и посмотреть можно в любой момент.
 Проверка после каждого прохода — те же 46 стыков отложенных книг (<data>_test.jsonl).

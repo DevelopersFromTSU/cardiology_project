@@ -2,7 +2,7 @@
 
 Вектор хранится по хешу текста (work/kb/emb.npy), поэтому после правки одного чанка пересчитывается только он."""
 import _env  # noqa: F401
-import contextlib, glob, hashlib, json, os, threading, uuid
+import contextlib, glob, hashlib, json, os, subprocess, threading, uuid
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +17,8 @@ URL = os.environ.get("QDRANT_URL", "http://localhost:6333")
 EMB, RER, MAXLEN, DIM = "deepvk/USER-bge-m3", "BAAI/bge-reranker-v2-m3", 1024, 1024
 GPU = threading.RLock()                    # видеокарта одна: модели и детектор работают по очереди
 _m = {}
+_timer = None
+IDLE_SEC = int(os.environ.get("MODELS_IDLE_SEC") or 180)
 _busy = None                               # чем видеокарта занята целиком (обучение, проверка модели)
 
 
@@ -28,11 +30,35 @@ def _path(name):
     return got[0]
 
 
+def _free_gb() -> float:
+    """Свободная видеопамять. Через nvidia-smi: на Windows torch не видит, что память занята другой программой."""
+    import torch
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10)
+        return float(r.stdout.split()[0]) / 1024
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return torch.cuda.mem_get_info()[0] / 2 ** 30
+
+
+def _idle():
+    """После простоя освобождает видеопамять для поиска сайта. На карте от 8 ГБ места хватает обоим, там модели остаются."""
+    import torch
+    if torch.cuda.is_available() and torch.cuda.get_device_properties(0).total_memory < 7.5 * 2 ** 30:
+        unload()
+
+
 def _load(what):
+    global _timer
+    if _timer:
+        _timer.cancel()
+    _timer = threading.Timer(IDLE_SEC, _idle)
+    _timer.daemon = True
+    _timer.start()
     if what not in _m:
         import torch
         from transformers import AutoModel, AutoModelForSequenceClassification, AutoTokenizer
-        dev = "cuda" if torch.cuda.is_available() and not _busy else "cpu"
+        # память может занимать поиск сайта; при переполнении видеокарта не падает, а замирает на минуты — тогда лучше процессор
+        dev = "cuda" if torch.cuda.is_available() and not _busy and _free_gb() > 1.6 else "cpu"
         p = _path(EMB if what == "emb" else RER)
         cls = AutoModel if what == "emb" else AutoModelForSequenceClassification
         _m[what] = (AutoTokenizer.from_pretrained(p), cls.from_pretrained(p, dtype=torch.float16 if dev == "cuda" else torch.float32).to(dev).eval(), dev)
