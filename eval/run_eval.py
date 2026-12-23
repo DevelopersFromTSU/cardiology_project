@@ -6,6 +6,8 @@
 
 --reuse берёт факты и поисковый запрос из прошлого прогона, чтобы между прогонами
 отличалась только база (а не случайность переписывания запроса).
+--freeze берёт из прошлого прогона и факты, и найденные фрагменты: так сравнивают модели черновика между собой.
+--repeat 5 делает пять прогонов <label>.1 … <label>.5 для проверки стабильности (eval.quality --repeats).
 """
 import argparse
 import json
@@ -55,6 +57,8 @@ def main() -> None:
     p.add_argument("--label", required=True, help="имя прогона, папка в eval/runs/")
     p.add_argument("--collection", help="коллекция Qdrant (по умолчанию из .env)")
     p.add_argument("--reuse", help="имя прогона, из которого взять факты и запросы")
+    p.add_argument("--freeze", help="имя прогона, из которого взять факты и фрагменты (сравнение моделей черновика)")
+    p.add_argument("--repeat", type=int, default=0, metavar="N", help="сделать N прогонов: <label>.1 … <label>.N")
     p.add_argument("--questionnaires", default=str(ROOT / "Анкеты"))
     p.add_argument("--force", action="store_true", help="перезаписать готовые результаты")
     p.add_argument("--provider", help="id провайдера из интерфейса (по умолчанию — выбранный там сейчас)")
@@ -65,6 +69,8 @@ def main() -> None:
     p.add_argument("--query-mode", choices=["intents", "llm"],
                    help="поиск: intents — запросы с целями по правилам (по умолчанию), llm — один запрос от модели")
     args = p.parse_args()
+    if args.reuse and args.freeze:
+        sys.exit("--reuse и --freeze вместе не нужны: --freeze уже берёт факты")
 
     import os
 
@@ -118,20 +124,23 @@ def main() -> None:
     except Exception:
         llm_client = None
 
-    out_dir = RUNS / args.label
-    out_dir.mkdir(parents=True, exist_ok=True)
     original_generate, original_rewrite = llm.generate, rag.rewrite_query
+    original_search = rag.search_intents, rag.search
     failed = []
 
-    for f in files:
+    labels = [f"{args.label}.{i}" for i in range(1, args.repeat + 1)] if args.repeat else [args.label]
+    for label, f in [(label, f) for label in labels for f in files]:
+        out_dir = RUNS / label
+        out_dir.mkdir(parents=True, exist_ok=True)
         out = out_dir / f"{f.stem}.json"
         if out.exists() and not args.force:
             print(f"{f.stem}: уже есть, пропуск")
             continue
         llm.generate, rag.rewrite_query = original_generate, original_rewrite
+        rag.search_intents, rag.search = original_search
         try:
-            if args.reuse:
-                old = json.loads((RUNS / args.reuse / f"{f.stem}.json").read_text(encoding="utf-8"))
+            if args.reuse or args.freeze:
+                old = json.loads((RUNS / (args.reuse or args.freeze) / f"{f.stem}.json").read_text(encoding="utf-8"))
 
                 def generate(prompt, system, temperature=0.2, _old=old):
                     if system == FACTS_PROMPT:
@@ -141,6 +150,8 @@ def main() -> None:
 
                 llm.generate = generate
                 rag.rewrite_query = lambda facts, _q=old["query"]: _q
+                if args.freeze:
+                    rag.search_intents = rag.search = lambda *_, _c=old["chunks"]: [{**c, "cited": False} for c in _c]
 
             print(f"{f.stem}: прогон...", flush=True)
             if llm_client:
@@ -164,15 +175,17 @@ def main() -> None:
                 "topK": config.DRAFT_TOP_K,
                 "queryMode": os.getenv("RAG_QUERY_MODE") or "intents",
                 "reranker": os.getenv("RERANKER_MODEL") or "BAAI/bge-reranker-v2-m3",
-                "reusedFrom": args.reuse,
+                "reusedFrom": args.reuse or args.freeze,
+                "frozen": bool(args.freeze),
             }
             out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
             print(f"{f.stem}: готово за {result['timing']['totalMs'] / 1000:.0f} с")
         except Exception as e:  # одна упавшая анкета не должна останавливать прогон
-            failed.append(f.stem)
+            failed.append(f"{label}/{f.stem}")
             print(f"{f.stem}: ОШИБКА {type(e).__name__}: {e}")
 
     llm.generate, rag.rewrite_query = original_generate, original_rewrite
+    rag.search_intents, rag.search = original_search
     if failed:
         sys.exit(f"Не обработаны: {', '.join(failed)}")
 

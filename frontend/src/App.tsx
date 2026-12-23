@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
@@ -11,6 +11,9 @@ import { SurveyPage } from '@/survey/SurveyPage';
 import { HttpError } from '@/api';
 import { useUi } from '@/store/ui';
 import { ru } from '@/i18n/ru';
+
+/** База знаний: книги, разметка, метрики поиска. Грузится отдельно — врачу на стенде она не нужна */
+const KbLayout = lazy(() => import('@/kb/KbLayout'));
 
 const notify = (e: unknown) => {
   if (e instanceof HttpError && e.status === 404) return; // «не найдено» показывается на экране
@@ -47,6 +50,7 @@ function StandLayout() {
           <Route path="/" element={<SessionsList />} />
           <Route path="/sessions/:id" element={<SessionView />} />
           <Route path="/batches/:id" element={<BatchView />} />
+          <Route path="/kb/*" element={<Suspense fallback={<p className="p-6">{ru.common.loading}</p>}><KbLayout /></Suspense>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

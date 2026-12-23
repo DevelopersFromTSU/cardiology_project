@@ -17,13 +17,15 @@
 
 ```mermaid
 flowchart LR
-    subgraph offline["Подготовка базы знаний (pipeline/)"]
-        PDF["10 КР в PDF<br/>pipeline/data/"] --> P1["pipeline1_extract<br/>разбор страниц, таблиц,<br/>картинок (Gemini)"]
-        P1 --> JSON["JSON по страницам<br/>pipeline/result/&lt;книга&gt;/"]
-        JSON --> P2["pipeline2_vectorize<br/>нарезка на фрагменты,<br/>векторы BGE-M3"]
+    subgraph offline["Подготовка базы знаний (kb/)"]
+        PDF["10 КР в PDF<br/>pipeline/data/"] --> P1["scripts/pipeline<br/>разделы, таблицы, картинки,<br/>чанки, оценка чанков"]
+        P1 --> JSON["kb/work/pipeline/&lt;книга&gt;/<br/>чанки, дерево, правки, резюме"]
+        JSON --> P2["scripts/kb — сервис<br/>правки, векторы USER-bge-m3"]
     end
 
-    P2 --> Q[("Qdrant<br/>коллекция medical_docs<br/>dense + sparse векторы")]
+    P2 --> QN[("Qdrant<br/>коллекция rko_guidelines")]
+    UI <-->|"раздел «База знаний»,<br/>/api/kb"| P2
+    Q[("Qdrant<br/>коллекция medical_docs<br/>dense + sparse, из снимка")]
 
     subgraph online["Стенд"]
         PAT(["Пациент"]) --> SURV["Анкета /survey<br/>(React)"]
@@ -48,27 +50,26 @@ flowchart LR
 
 ## 2. Подготовка базы знаний
 
-Запускается вручную по одной книге. Результат каждого шага лежит в файлах, поэтому шаги можно повторять по отдельности.
+Код и данные — в папке `kb/`, подробно — [kb/docs/PIPELINE.md](../kb/docs/PIPELINE.md).
 
 ```mermaid
 flowchart TD
-    A["PDF книги"] --> B["parser.py: страница → блоки<br/>(Docling + PyMuPDF; зоны таблиц по линиям)"]
-    B --> C{"Тип блока"}
-    C -->|текст| D["abbreviations.py: расшифровка сокращений<br/>refiner.py: очистка текста (Gemini)"]
-    C -->|картинка или таблица| E["vision.py: классификация<br/>(блок-схема / матрица / таблица)<br/>→ оцифровка в текст (Gemini)"]
-    D --> F["refiner.py: тема и теги страницы"]
-    E --> F
-    F --> G["result/&lt;книга&gt;/page_N.json<br/>{page, topic, tags, refined_text}"]
-    G -.->|"страница плохо разобралась"| H["smart_reparse_service.py:<br/>повторный разбор с контекстом<br/>соседних страниц"]
-    H -.-> G
-    G --> I["vectorizer.py: склейка страниц,<br/>нарезка по 1500 символов с перекрытием 250,<br/>префикс «Трактат | Стр | Тема»"]
-    I --> J["BGE-M3: dense 1024 + sparse (лексические веса)"]
-    J --> K[("Qdrant: medical_docs<br/>payload: book, pages, topic, text")]
+    A["PDF книги"] --> B["sections.py: разделы по оглавлению"]
+    A --> C["run_book.py: таблицы,<br/>стыки таблиц между страницами"]
+    A --> D["figures_read.py: картинки и схемы<br/>(RF-DETR находит блоки, модель читает)"]
+    B --> E["assemble_book.py: чанки"]
+    C --> E
+    D --> E
+    X["edits.json: ручные правки с сайта"] --> E
+    E --> F["quality.py: оценка чанка,<br/>пометка «проверить»"]
+    E --> G["tree.py + summaries.py:<br/>дерево разделов и резюме"]
+    F --> H["векторы USER-bge-m3"]
+    H --> K[("Qdrant: rko_guidelines")]
 ```
 
 Важно:
-- Извлечение (pipeline1) работает через облачную модель Gemini. Стенд её для этого не использует.
-- В `pipeline/result/` разобраны все 10 КР, но в коллекцию `medical_docs` попали не все. В выдаче поиска встречались 6 книг: ОКСбпST, ИБС, ХСН, АГ, ЖНР, Липиды. Есть также 347 фрагментов `unknown_book` — старая копия КР по АГ без названия книги. Проверка и удаление: `eval/unknown_book.py`.
+- Стенд для черновиков пока ищет в прежней коллекции `medical_docs`. Код, который её собирал (`pipeline1_extract`, `pipeline2_vectorize`, `pipeline/result`, `eval/kb_audit.py`, `eval/kb_fix*.py`), в этой ветке убран, он остаётся в истории git. Саму коллекцию переносят снимком: `python -m pipeline.kb_snapshot`.
+- Какие модели читают картинки и таблицы, выбирается на сайте: «База знаний» → «Модели».
 
 ---
 
@@ -328,6 +329,7 @@ flowchart LR
 | `LOCAL_LLM_MAX_TOKENS_LOCAL` / `_REMOTE` | предел длины ответа | 4096 / 16000 |
 | `LLM_LOG_PROMPTS` | сохранять полные тексты запросов | 1 |
 | `DRAFT_COMPLETE_RETRY`, `DRAFT_MIN_STATEMENTS` | повтор неполного черновика, порог тезисов | 1, 18 |
+| `KB_URL` | адрес сервиса базы знаний (раздел «База знаний») | `http://127.0.0.1:8010` |
 | `BACKEND_FAKE_LLM`, `BACKEND_FAKE_RAG` | заглушки для разработки | 0 |
 
 Провайдеры и активная модель обычно выбираются в интерфейсе (кнопка с шестерёнкой). `.env` нужен только для первого заполнения реестра.

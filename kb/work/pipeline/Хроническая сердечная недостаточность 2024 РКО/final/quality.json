@@ -1,0 +1,3159 @@
+{
+ "chunks": {
+  "C00001": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00002": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00003": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00004": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00005": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00006": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00007": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00008": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00009": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00010": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00011": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00012": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00013": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00014": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00015": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00016": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00017": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00018": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00019": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00020": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00021": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: ХСНcФВ"
+    }
+   ],
+   "review": null
+  },
+  "C00022": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00023": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00024": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "joint",
+     "level": "info",
+     "text": "строка склеена через разрыв страницы решением модели"
+    }
+   ],
+   "review": null
+  },
+  "C00025": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "joint",
+     "level": "info",
+     "text": "строка склеена через разрыв страницы решением модели"
+    }
+   ],
+   "review": null
+  },
+  "C00026": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00027": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00028": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00029": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00030": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: Cтадии"
+    }
+   ],
+   "review": null
+  },
+  "C00031": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00032": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00033": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00034": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00035": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00036": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00037": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00038": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00039": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00040": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00041": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00042": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00043": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00044": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00045": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "cut_start",
+     "level": "warn",
+     "text": "начинается с середины предложения"
+    }
+   ],
+   "review": null
+  },
+  "C00046": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00047": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00048": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00049": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00050": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00051": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00052": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00053": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00054": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00055": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00056": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00057": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00058": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00059": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00060": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00061": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00062": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00063": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00064": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00065": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00066": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00067": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00068": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00069": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00070": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00071": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00072": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00073": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00074": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00075": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00076": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00077": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00078": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00079": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00080": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00081": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00082": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00083": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00084": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00085": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00086": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00087": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00088": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00089": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00090": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00091": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00092": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаВ"
+    }
+   ],
+   "review": null
+  },
+  "C00093": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00094": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00095": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00096": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00097": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00098": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00099": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаА"
+    }
+   ],
+   "review": null
+  },
+  "C00100": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00101": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00102": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00103": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00104": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00105": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00106": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаВ"
+    }
+   ],
+   "review": null
+  },
+  "C00107": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00108": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00109": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00110": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00111": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00112": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00113": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаВ"
+    }
+   ],
+   "review": null
+  },
+  "C00114": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00115": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаС"
+    }
+   ],
+   "review": null
+  },
+  "C00116": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00117": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00118": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00119": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00120": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00121": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIIА, IIIС"
+    }
+   ],
+   "review": null
+  },
+  "C00122": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIIА, IIIВ"
+    }
+   ],
+   "review": null
+  },
+  "C00123": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00124": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00125": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00126": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаB"
+    }
+   ],
+   "review": null
+  },
+  "C00127": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00128": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIaС"
+    }
+   ],
+   "review": null
+  },
+  "C00129": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIaС"
+    }
+   ],
+   "review": null
+  },
+  "C00130": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00131": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00132": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00133": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00134": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00135": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00136": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00137": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00138": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00139": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00140": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00141": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00142": {
+   "score": 0.9,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаB"
+    },
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00143": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00144": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00145": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00146": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00147": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00148": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00149": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00150": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00151": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00152": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00153": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00154": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00155": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00156": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00157": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00158": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00159": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00160": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00161": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00162": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00163": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00164": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаА"
+    }
+   ],
+   "review": null
+  },
+  "C00165": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00166": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00167": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: XСН"
+    }
+   ],
+   "review": null
+  },
+  "C00168": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIaВ"
+    }
+   ],
+   "review": null
+  },
+  "C00169": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00170": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00171": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00172": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00173": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00174": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00175": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00176": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00177": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00178": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаВ"
+    }
+   ],
+   "review": null
+  },
+  "C00179": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00180": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаВ"
+    }
+   ],
+   "review": null
+  },
+  "C00181": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: УУРB"
+    }
+   ],
+   "review": null
+  },
+  "C00182": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00183": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00184": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00185": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00186": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00187": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00188": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00189": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00190": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00191": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00192": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00193": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00194": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00195": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00196": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00197": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00198": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIaС"
+    }
+   ],
+   "review": null
+  },
+  "C00199": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIaС"
+    }
+   ],
+   "review": null
+  },
+  "C00200": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00201": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00202": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00203": {
+   "score": 0.71,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "cut_start",
+     "level": "warn",
+     "text": "начинается с середины предложения"
+    },
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00204": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "cut_start",
+     "level": "warn",
+     "text": "начинается с середины предложения"
+    }
+   ],
+   "review": null
+  },
+  "C00205": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00206": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00207": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: CРT"
+    }
+   ],
+   "review": null
+  },
+  "C00208": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: CРT"
+    }
+   ],
+   "review": null
+  },
+  "C00209": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: CРT"
+    }
+   ],
+   "review": null
+  },
+  "C00210": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: CРТ"
+    }
+   ],
+   "review": null
+  },
+  "C00211": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIbВ, IIbС"
+    }
+   ],
+   "review": null
+  },
+  "C00212": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00213": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00214": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00215": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00216": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00217": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00218": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00219": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00220": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00221": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00222": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00223": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00224": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00225": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00226": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00227": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00228": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00229": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00230": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00231": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00232": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00233": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00234": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00235": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00236": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаВ, IIаС"
+    }
+   ],
+   "review": null
+  },
+  "C00237": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00238": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00239": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00240": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00241": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00242": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00243": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00244": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00245": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIbА"
+    }
+   ],
+   "review": null
+  },
+  "C00246": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00247": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00248": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00249": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00250": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00251": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00252": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00253": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00254": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00255": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00256": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00257": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00258": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00259": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00260": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00261": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00262": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00263": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00264": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00265": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00266": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00267": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00268": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00269": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00270": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00271": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00272": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00273": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00274": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00275": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00276": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00277": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00278": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00279": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00280": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIaА"
+    }
+   ],
+   "review": null
+  },
+  "C00281": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00282": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00283": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00284": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00285": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00286": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00287": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00288": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00289": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00290": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00291": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00292": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00293": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00294": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00295": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00296": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00297": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00298": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00299": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00300": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00301": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00302": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00303": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "joint",
+     "level": "info",
+     "text": "строка склеена через разрыв страницы решением модели"
+    }
+   ],
+   "review": null
+  },
+  "C00304": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "joint",
+     "level": "info",
+     "text": "строка склеена через разрыв страницы решением модели"
+    }
+   ],
+   "review": null
+  },
+  "C00305": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00306": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00307": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00308": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00309": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: СPAP"
+    }
+   ],
+   "review": null
+  },
+  "C00310": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00311": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00312": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00313": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00314": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00315": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00316": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00317": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00318": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00319": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00320": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00321": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00322": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00323": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00324": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00325": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00326": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00327": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00328": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00329": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00330": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00331": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00332": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00333": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00334": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00335": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00336": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00337": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00338": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00339": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00340": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00341": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00342": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00343": {
+   "score": 0.9,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаВ"
+    },
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00344": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00345": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00346": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00347": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00348": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00349": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00350": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00351": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00352": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00353": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00354": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00355": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "info",
+     "text": "латинские буквы среди русских: IIаC"
+    }
+   ],
+   "review": null
+  },
+  "C00356": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00357": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00358": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00359": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00360": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00361": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00362": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00363": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00364": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00365": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00366": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00367": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00368": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00369": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00370": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00371": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00372": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00373": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00374": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00375": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00376": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00377": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00378": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00379": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00380": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00381": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00382": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00383": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00384": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00385": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00386": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00387": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00388": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00389": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00390": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00391": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00392": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00393": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00394": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00395": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00396": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00397": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00398": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00399": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00400": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00401": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00402": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00403": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00404": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00405": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00406": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00407": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00408": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00409": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00410": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00411": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00412": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00413": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00414": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00415": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00416": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00417": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00418": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00419": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00420": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00421": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00422": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00423": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00424": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00425": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00426": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00427": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "tiny",
+     "level": "warn",
+     "text": "слишком короткий, без контекста"
+    }
+   ],
+   "review": null
+  },
+  "C00428": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00429": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00430": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00431": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00432": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00433": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00434": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00435": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00436": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00437": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00438": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00439": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00440": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00441": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00442": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00443": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00444": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00445": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00446": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00447": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00448": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00449": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00450": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00451": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00452": {
+   "score": 0.75,
+   "needs_review": true,
+   "reasons": [
+    {
+     "code": "mixed",
+     "level": "warn",
+     "text": "латинские буквы среди русских: CНсФВ"
+    }
+   ],
+   "review": null
+  },
+  "C00453": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00454": {
+   "score": 0.95,
+   "needs_review": false,
+   "reasons": [
+    {
+     "code": "cut_end",
+     "level": "info",
+     "text": "конец без точки: пункт списка или оборванная фраза"
+    }
+   ],
+   "review": null
+  },
+  "C00455": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00456": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00457": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00458": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00459": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00460": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00461": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  },
+  "C00462": {
+   "score": 1.0,
+   "needs_review": false,
+   "reasons": [],
+   "review": null
+  }
+ },
+ "orphans": [],
+ "warnings": []
+}

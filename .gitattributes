@@ -1,0 +1,7 @@
+*.sh text eol=lf
+# данные базы знаний хранятся байт в байт: по ним считаются хеши
+kb/work/** -text
+kb/data/** -text
+# веса моделей больше 100 МБ — через Git LFS (git lfs install)
+kb/models/**/*.pth filter=lfs diff=lfs merge=lfs -text
+kb/models/**/*.safetensors filter=lfs diff=lfs merge=lfs -text

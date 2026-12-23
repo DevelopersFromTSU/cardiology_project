@@ -249,6 +249,7 @@ export const ru = {
     expandLeft: 'Сессии',
     expandLeftHint: 'Показать список сессий',
     survey: 'Заполнить анкету как пациент',
+    kb: 'База знаний',
     surveyShort: 'Анкета пациента',
     surveyHint: 'Открыть анкету пациента в новой вкладке',
     scale: 'Масштаб',

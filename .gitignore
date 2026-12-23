@@ -1,6 +1,8 @@
 # секреты и ключи
 .env
 *.env
+.env.*
+!.env.*.example
 !env.example
 !.env.example
 
@@ -21,6 +23,7 @@ qdrant_data_backup*/
 kb_snapshots/
 *.snapshot
 logs/
+!frontend/src/components/logs/
 *.sqlite3
 backend/data/
 
@@ -32,9 +35,6 @@ eval/prices.json
 ИБ/
 Анкеты/
 
-# результаты обработки книг
-pipeline/result/
-
 .DS_Store
 eval/probes/
 # старый прототип чата на Gemini (в main.py ключ) — не в репозиторий
@@ -43,9 +43,6 @@ frontend/requirements.txt
 frontend/static/
 frontend/history/
 frontend/logs/
-
-# сверка базы знаний с PDF (eval/kb_audit.py)
-eval/kb_audit/
 
 # рабочие файлы ассистента
 Claude outputs/

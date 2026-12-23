@@ -1,0 +1,28 @@
+# ключи и настройки машины
+.env
+.env.*
+!.env.*.example
+.venv/
+__pycache__/
+
+# веса: в репозитории только рабочие, через Git LFS
+models/*
+!models/v7/
+!models/joints_lora_v7_real/
+models/*/*.ckpt
+models/*/last*
+models/*/checkpoint_best_ema.pth
+models/*/events*
+
+# генерируемое; хранятся книги с правками и золотой набор
+work/*
+!work/pipeline/
+!work/kb/
+work/kb/*
+!work/kb/golden.json
+!work/kb/metric_runs/
+!work/kb/dataset_history.jsonl
+
+# рабочие записи
+docs/HISTORY.md
+docs/AUDIT_PROMPT.md

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { HeartPulse, FlaskConical, Stethoscope, ClipboardPen } from 'lucide-react';
+import { HeartPulse, FlaskConical, Stethoscope, ClipboardPen, LibraryBig } from 'lucide-react';
 import { USE_MOCKS } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { LlmSwitcher } from '@/components/layout/LlmSwitcher';
@@ -29,6 +29,12 @@ export function AppHeader() {
             <span className="min-[1700px]:hidden">{ru.layout.surveyShort}</span>
             <span className="max-[1699px]:hidden">{ru.layout.survey}</span>
           </a>
+        </Button>
+        <Button variant="outline" size="sm" asChild>
+          <Link to="/kb/books">
+            <LibraryBig />
+            {ru.layout.kb}
+          </Link>
         </Button>
         <LlmSwitcher />
         <span id="role-label" className="font-medium max-sm:sr-only">

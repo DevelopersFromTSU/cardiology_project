@@ -19,7 +19,7 @@ from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
-from . import drafting, exporting, llm, processing, providers, rag, report, sessionlog, storage
+from . import drafting, exporting, kb, llm, processing, providers, rag, report, sessionlog, storage
 from .config import ALLOWED_EXT, CHAT_TOP_K, DRAFT_TOP_K, FAKE_LLM, FAKE_RAG, MAX_FILE_MB, UPLOAD_DIR
 from .prompts import DRAFT_CHAT_PROMPT, QA_PROMPT, format_fragments
 
@@ -28,6 +28,7 @@ log = logging.getLogger("backend")
 sessionlog.install()  # журнал обработки по сессиям — вкладка «Логи»
 
 app = FastAPI(title="Стенд предпилотного тестирования — API", version="0.1.0")
+app.include_router(kb.router)  # база знаний: /api/kb/* → сервис конвейера
 
 ERROR_TAGS = {"hallucination", "wrong_citation", "missing", "irrelevant", "wording", "other"}
 
