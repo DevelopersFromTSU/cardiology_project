@@ -103,6 +103,32 @@ def decide_cells(rows_a, row_b):
     return [0] * len(B), "new_row", sorted(reasons)
 
 
+def doubts(rows_a, row_b, answer, reasons):
+    """Почему решение по стыку может быть неверным -> список пояснений (пусто — уверены). Каждое даёт пометку «проверить».
+    Условия выбраны так, чтобы помечать слабые и противоречивые случаи, а не каждую новую строку: на 10 книгах — 8 стыков из 138,
+    в том числе единственный, где код разошёлся с разметкой."""
+    B = ordered(row_b)
+    out = []
+    key = next((c for c in B if c["col_from"] == 0), None)
+    kt = flat(key["text"]) if key else ""
+    lower = sum(flat(c["text"])[:1].islower() for c in B)
+    if answer == "mixed":
+        out.append("дописана только объединённая сверху ячейка, остальное — новая строка (редкий случай)")
+    elif answer == "split" and set(reasons) <= {"unfinished"}:
+        out.append("склеено только потому, что фраза в ячейке над ней оборвана")
+    elif answer == "split" and set(reasons) == {"lower"} and lower <= 1:
+        out.append("склеено по одной ячейке, начинающейся со строчной буквы")
+    elif answer == "new_row":
+        if key is not None and not kt and any(flat(c["text"]) for c in B):
+            out.append("первая колонка на новой странице пуста, но признаков продолжения строки нет")
+        elif kt[:1].isdigit() and not re.match(r"\d+[.)]\s", kt + " "):
+            _, a = above(rows_a, key)
+            at = flat(a["text"]) if a else ""
+            if re.search(r"[А-Яа-яЁё]", at) and re.search(r"\d\s*$", at):
+                out.append("в ячейке над первой колонкой перечислены значения: возможно, это та же строка")
+    return out
+
+
 def answer_of(cells, row_b):
     """Тип стыка по списку ячеек (ответ модели в том же формате переводится так же)."""
     B = ordered(row_b)

@@ -41,13 +41,13 @@ CAPTION = re.compile(r"^\s*(Рис\.|Рисунок|Схема)\s*\.?\s*[\dА-Я
 # ---------------------------------------------------------------- таблицы
 def mark_joints(doc, pages, log_path=None):
     """Стыки таблиц по правилам joint_rules (подход MinerU-Popo): пометки continues_prev/continues_next и журнал решений."""
-    from joint_rules import candidates, decide, noise_filter
+    from joint_rules import candidates, decide, doubts, noise_filter
     log = []
     for pa, ta, pb, tb, f in candidates(doc, pages, noise_filter(doc)):
         ok, rule, why = decide(f)
         if ok:
             ta["continues_next"] = tb["continues_prev"] = True
-        log.append({"pages": [pa, pb], "joined": ok, "rule": rule, "why": why,
+        log.append({"pages": [pa, pb], "joined": ok, "rule": rule, "why": why, "doubt": doubts(f, ok, rule),
                     **{k: f[k] for k in ("caption_a", "caption_b", "marker_b", "width_diff", "cols_a", "cols_b", "edges_match")}})
     if log_path:
         log_path.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -280,18 +280,21 @@ class RuleJudge:
 
 
 def decide(judge, pa, pb):
-    """-> (сырой ответ, тип стыка split | new_row | mixed, ячейки 0/1 первой строки Б слева направо)."""
-    from joint_cells import decide_cells
+    """-> (сырой ответ, тип стыка split | new_row | mixed, ячейки 0/1 первой строки Б слева направо, сомнения для «проверить»)."""
+    from joint_cells import decide_cells, doubts
     n = len(pb["rows"][0])
+    cells, ans, why = decide_cells(pa["rows"], pb["rows"][0])           # код решает всегда: сам или для сверки с моделью
     if judge.name == "rule":                                      # без модели: признаки по ячейкам (joint_cells.py)
-        cells, ans, why = decide_cells(pa["rows"], pb["rows"][0])
-        return "rule: " + (", ".join(why) or "нет признаков продолжения"), ans, cells
+        return "rule: " + (", ".join(why) or "нет признаков продолжения"), ans, cells, doubts(pa["rows"], pb["rows"][0], ans, why)
     from make_dataset_v3 import example
     msgs = example(pa["rows"], pb["rows"][0], "new_row", [])["messages"][:1]
     raw = judge(pa, pb) if judge.name == "gemini_full" else judge(msgs)
     m = re.search(r"split|new_row", raw or "")
-    ans = m.group(0) if m else "new_row"
-    return raw, ans, [1 if ans == "split" else 0] * n
+    m_ans = m.group(0) if m else "new_row"
+    doubt = [] if m else ["модель ответила не по формату: принята новая строка"]
+    if m and m_ans != ans:
+        doubt.append(f"модель ({m_ans}) и правила кода ({ans}) решили по-разному")
+    return raw, m_ans, [1 if m_ans == "split" else 0] * n, doubt
 
 
 def layout(rows):
@@ -360,9 +363,9 @@ def run_tables(doc, book, out, judge):
         for pa, pb in zip(t["parts"], t["parts"][1:]):
             h = repeated_header(t["parts"][0]["rows"], pb["rows"])          # шапка, повторённая на новой странице, выбрасывается
             pb = {**pb, "rows": pb["rows"][h:]}
-            raw, ans, cells = decide(judge, pa, pb)
+            raw, ans, cells, doubt = decide(judge, pa, pb)
             key = (pa["page"], pb["page"])
-            joints.append({"table": n, "pages": list(key), "answer": ans, "cells": cells, "header_rows": h, "raw": raw, "gold": gold.get(key)})
+            joints.append({"table": n, "pages": list(key), "answer": ans, "cells": cells, "header_rows": h, "doubt": doubt, "raw": raw, "gold": gold.get(key)})
             rows = join_parts(rows, pb["rows"], cells)
         title, notes = title_and_notes(doc, t)
         row0 = [flat(c["text"]) for c in rows[0] if flat(c["text"])]

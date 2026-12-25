@@ -89,7 +89,10 @@ def object_reasons(o, words):
         if len(cells) > 8 and sum(not x for x in cells) > 0.4 * len(cells):
             out.append(r("empty_cells", "warn", "больше 40% ячеек пустые: возможно, сбиты колонки"))
         if o.get("split_joint"):
-            out.append(r("joint", "info", "строка склеена через разрыв страницы решением модели"))
+            out.append(r("joint", "info", "строка склеена через разрыв страницы"))
+        for d in o.get("joint_doubts") or []:                         # только чанкам на страницах стыка (см. build)
+            pa, pb = d["pages"]
+            out.append({**r("joint_doubt", "warn", f"стык таблицы, стр. {pa}→{pb}: {d['text']}"), "pages": [pa, pb]})
         if words and not o.get("edited"):
             miss = nums(words) - nums(o["text"] + " " + o["title"])
             if miss:
@@ -132,5 +135,8 @@ def build(chunks, objs, layout, approx, words, E):
     out = {}
     for c in chunks:
         rs = common_reasons(c["text"]) + (text_reasons(c, layout["chunks"][c["id"]], approx) if c["type"] == "text" else obj_r.get(c.get("object"), []))
+        p0 = c.get("page") or 0
+        p1 = c.get("page_end") or p0
+        rs = [x for x in rs if "pages" not in x or (p0 and p0 <= x["pages"][1] and p1 >= x["pages"][0])]   # причина про стык — чанкам его страниц
         out[c["id"]] = verdict(rs, edits.review_of(E, c["text"]))
     return out

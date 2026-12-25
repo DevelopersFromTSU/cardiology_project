@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/tables"))
-from joint_rules import CONT, decide, edges_match, table_number  # noqa: E402
+from joint_rules import CONT, decide, doubts, edges_match, table_number  # noqa: E402
 
 
 def feat(**kw):
@@ -40,6 +40,12 @@ class Rules(unittest.TestCase):
         # продолжение с объединёнными ячейками: колонок меньше, но границы лежат на границах первой части
         self.assertTrue(decide(feat(cols_a=6, cols_b=4, row_cells_a=4, row_cells_b=2, edges_match=1.0))[0])
         self.assertEqual(decide(feat(cols_a=3, cols_b=2, row_cells_a=3, row_cells_b=2, edges_match=0.67))[1], "columns")
+
+    def test_doubts(self):
+        self.assertEqual(doubts(feat(), True, "ok"), [])
+        self.assertTrue(doubts(feat(width_diff=0.07), True, "ok"))                       # прошло, но ширина почти на пороге
+        self.assertTrue(doubts(feat(width_diff=0.2), False, "width"))                    # отсеяно только шириной: похоже на одну
+        self.assertEqual(doubts(feat(has_caption_b=True), False, "width"), [])          # у второй своя подпись — точно новая
 
     def test_edges_match(self):
         self.assertEqual(edges_match([0, 100, 200, 300], [0, 200, 301]), 1.0)

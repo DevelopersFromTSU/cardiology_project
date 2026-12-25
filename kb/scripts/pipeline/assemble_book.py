@@ -316,6 +316,16 @@ def assemble(pdf, out=None, chunker="rules"):
             rp = row_pages_for(t, grid, joints)
             o["row_pages"] = rp if len(rp) == len(o["rows"]) else None      # строки добавлены или убраны вручную: страницы по таблице целиком
             o["split_joint"] = any(k[0] == t["n"] and v["answer"] == "split" for k, v in joints.items())
+            o["joint_doubts"] = [{"pages": list(k[1:]), "text": d} for k, v in joints.items() if k[0] == t["n"] for d in v.get("doubt") or []]
+    rules_log = json.loads((out / "joint_rules.json").read_text(encoding="utf-8")) if (out / "joint_rules.json").exists() else []
+    for x in rules_log:                    # «две разные таблицы», но похоже на одну: сомнение у обеих (конец первой, начало второй)
+        if x.get("joined") or not x.get("doubt"):
+            continue
+        pa, pb = x["pages"]
+        for t in tables:
+            o = objs.get(t.get("id") or f"T{t['n']:03d}")
+            if o and (t["pages"][-1] == pa or t["pages"][0] == pb):
+                o.setdefault("joint_doubts", []).extend({"pages": [pa, pb], "text": d} for d in x["doubt"])
     res = sections.build(pdf, exclude=exclude, page_marks=True)
     warn = []
     if not res["sections"]:

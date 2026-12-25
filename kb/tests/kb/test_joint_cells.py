@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/tables"))
 from carry_rule import join_parts  # noqa: E402
-from joint_cells import decide_cells, repeated_header  # noqa: E402
+from joint_cells import decide_cells, doubts, repeated_header  # noqa: E402
 
 
 def cell(c0, c1, text, rowspan=1):
@@ -51,6 +51,34 @@ class Header(unittest.TestCase):
         head = [[cell(0, 1, "Код АТХ"), cell(1, 2, "Препарат")]]
         self.assertEqual(repeated_header(head, [[cell(0, 1, "C01BD"), cell(1, 2, "Амиодарон")]]), 0)
         self.assertEqual(repeated_header(head, [[cell(0, 1, "Код АТХ"), cell(1, 2, "Препарат")]]), 0)   # от части не остаётся пусто
+
+
+class Doubts(unittest.TestCase):
+    def test_confident_joints_have_no_doubt(self):
+        a = [[cell(0, 1, "Тикагрелор"), cell(1, 2, "Обычная доза, при ХБП")]]
+        b = [cell(0, 1, ""), cell(1, 2, "коррекции дозы не требуется")]
+        self.assertEqual(doubts(a, b, *decide_cells(a, b)[1:]), [])
+        a = [[cell(0, 1, "6."), cell(1, 2, "Выполнена ЭКГ")]]
+        b = [cell(0, 1, "7."), cell(1, 2, "Выполнена ЭхоКГ")]                  # нумерация — обычная новая строка
+        self.assertEqual(doubts(a, b, *decide_cells(a, b)[1:]), [])
+
+    def test_values_listed_above(self):
+        # шкала: в ячейке над первой колонкой перечислены значения («… при поступлении 1»), на новой странице «2-4»
+        a = [[cell(0, 1, "Класс сердечной недостаточности по Killip при поступлении 1"), cell(1, 2, "0")]]
+        b = [cell(0, 1, "2-4"), cell(1, 2, "17")]
+        ans, why = decide_cells(a, b)[1:]
+        self.assertEqual(ans, "new_row")
+        self.assertEqual(len(doubts(a, b, ans, why)), 1)
+
+    def test_weak_and_mixed(self):
+        a = [[cell(0, 1, "• курение,"), cell(1, 2, "")]]
+        b = [cell(0, 1, "• Центральное ожирение"), cell(1, 2, "")]
+        ans, why = decide_cells(a, b)[1:]
+        self.assertEqual((ans, why), ("split", ["unfinished"]))
+        self.assertTrue(doubts(a, b, ans, why))
+        a = [[cell(0, 1, "Антикоагулянты, применяемые при", rowspan=2), cell(1, 2, "Гепарин")], [cell(1, 2, "Эноксапарин")]]
+        b = [cell(0, 1, "почечной недостаточности"), cell(1, 2, "Фондапаринукс")]
+        self.assertTrue(doubts(a, b, "mixed", decide_cells(a, b)[2]))
 
 
 class Join(unittest.TestCase):

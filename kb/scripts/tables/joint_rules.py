@@ -132,6 +132,19 @@ def decide(f):
     return True, "ok", why
 
 
+def doubts(f, ok, rule):
+    """Пограничные решения о том, одна ли это таблица -> пояснения для пометки «проверить» (на 10 книгах РКО таких нет)."""
+    out = []
+    if ok and f["cols_a"] != f["cols_b"] and f["row_cells_a"] != f["row_cells_b"] and f["edges_match"] < 1:
+        out.append(f"части признаны одной таблицей, хотя совпала только часть границ колонок ({f['edges_match']:.0%})")
+    if ok and f["width_diff"] >= WIDTH_TOL / 2:
+        out.append(f"части признаны одной таблицей, хотя ширина рамок различается на {f['width_diff']:.0%}")
+    if not ok and rule in ("width", "columns") and not f["has_caption_b"]:
+        out.append("похоже на продолжение (между частями нет текста, у второй нет своей подписи), но "
+                   + ("ширина рамок различается" if rule == "width" else "колонки не совпадают") + ": возможно, это одна таблица")
+    return out
+
+
 def candidates(doc, pages, is_noise):
     """Все границы страниц, где на обеих страницах есть таблицы: (страница, таблица A, страница+1, таблица B, признаки)."""
     out = []
