@@ -279,15 +279,18 @@ class RuleJudge:
 
 
 def decide(judge, pa, pb):
+    """-> (сырой ответ, тип стыка split | new_row | mixed, ячейки 0/1 первой строки Б слева направо)."""
+    from joint_cells import decide_cells
+    n = len(pb["rows"][0])
+    if judge.name == "rule":                                      # без модели: признаки по ячейкам (joint_cells.py)
+        cells, ans, why = decide_cells(pa["rows"], pb["rows"][0])
+        return "rule: " + (", ".join(why) or "нет признаков продолжения"), ans, cells
     from make_dataset_v3 import example
-    from join_tables import is_continuation
     msgs = example(pa["rows"], pb["rows"][0], "new_row", [])["messages"][:1]
-    if judge.name == "rule":                                      # правила кода: ширины колонок переводим в условные координаты
-        conv = lambda r: [{"text": c["text"], "bbox": [c["col_from"] * 100, 0, c["col_to"] * 100, 0]} for c in sorted(r, key=lambda c: c["col_from"])]
-        return "rule", "split" if is_continuation([conv(r) for r in pa["rows"]], conv(pb["rows"][0])) else "new_row"
     raw = judge(pa, pb) if judge.name == "gemini_full" else judge(msgs)
     m = re.search(r"split|new_row", raw or "")
-    return raw, (m.group(0) if m else "new_row")
+    ans = m.group(0) if m else "new_row"
+    return raw, ans, [1 if ans == "split" else 0] * n
 
 
 def layout(rows):
@@ -345,6 +348,8 @@ def run_tables(doc, book, out, judge):
         gf = ROOT / "work/joints_data_rko" / f"{book}.json"
     if gf.exists():
         gold = {tuple(r["pages"]): r["label"] for r in json.loads(gf.read_text(encoding="utf-8"))["real"] if r.get("label") and not r.get("skip")}
+    elif (out / "joints.json").exists():          # исходной разметки нет в git: эталон переживает пересборку через прежний joints.json
+        gold = {tuple(j["pages"]): j["gold"] for j in json.loads((out / "joints.json").read_text(encoding="utf-8")) if j.get("gold")}
     tables, joints, figures = [], [], []
     for n, t in enumerate(grid, 1):
         if is_figure_table(doc, t):
@@ -352,10 +357,10 @@ def run_tables(doc, book, out, judge):
             continue
         rows = t["parts"][0]["rows"]
         for pa, pb in zip(t["parts"], t["parts"][1:]):
-            raw, ans = decide(judge, pa, pb)
+            raw, ans, cells = decide(judge, pa, pb)
             key = (pa["page"], pb["page"])
-            joints.append({"table": n, "pages": list(key), "answer": ans, "raw": raw, "gold": gold.get(key)})
-            rows = join_parts(rows, pb["rows"], ans)
+            joints.append({"table": n, "pages": list(key), "answer": ans, "cells": cells, "raw": raw, "gold": gold.get(key)})
+            rows = join_parts(rows, pb["rows"], cells)
         title, notes = title_and_notes(doc, t)
         row0 = [flat(c["text"]) for c in rows[0] if flat(c["text"])]
         if not title and len(rows) > 1 and len(row0) == 1 and row0[0].startswith("Таблица"):   # название напечатано первой строкой самой таблицы
@@ -471,7 +476,7 @@ def run_figures(doc, book, out, vision, vector_tables):
     return res
 
 
-def run(pdf, joints="local", adapter=None, vision="none", stages="tables,figures", no_skip=False, out=None):
+def run(pdf, joints="rule", adapter=None, vision="none", stages="tables,figures", no_skip=False, out=None):
     """Таблицы и картинки одной книги -> work/pipeline/<книга>/ ; возвращает папку результата."""
     adapter = adapter or str(ROOT / "models/joints_lora_v7_real")
     doc = pymupdf.open(pdf)
@@ -518,7 +523,7 @@ def run(pdf, joints="local", adapter=None, vision="none", stages="tables,figures
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pdf")
-    ap.add_argument("--joints", default="gemini_full", choices=["local", "gemini", "gemini_full", "rule"])
+    ap.add_argument("--joints", default="rule", choices=["local", "gemini", "gemini_full", "rule"])   # rule — без модели, локально
     ap.add_argument("--adapter", default=str(ROOT / "models/joints_lora_v7_real"))
     ap.add_argument("--vision", default="none")
     ap.add_argument("--stages", default="tables,figures")

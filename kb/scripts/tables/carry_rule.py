@@ -110,9 +110,29 @@ def find_above(rows, b):
 
 def join_parts(rows, part_b, label, log=None):
     """Присоединить следующую страницу. split: первая строка Б — продолжение последней строки А (одна строка).
-    new_row: Б начинается новой строкой, но объединённая сверху ячейка (rowspan>1), под которой на Б пусто, продолжается вниз."""
+    new_row: Б начинается новой строкой, но объединённая сверху ячейка (rowspan>1), под которой на Б пусто, продолжается вниз.
+    label может быть списком 0/1 по ячейкам первой строки Б слева направо (joint_cells.py): все непустые 1 — split, все 0 — new_row,
+    иначе ячейки с 1 дописываются в ячейку над ними (она растягивается на новую строку), остальные — новая строка."""
     rows = [[dict(c) for c in r] for r in rows]
     b = [[dict(c) for c in r] for r in part_b]
+    if isinstance(label, list):
+        first = sorted(b[0], key=lambda c: c["col_from"])
+        filled = [v for v, c in zip(label, first) if c["text"].strip()]
+        if filled and all(filled):
+            label = "split"
+        elif not any(label):
+            label = "new_row"
+        else:
+            for v, c in zip(label, first):
+                i, a = find_above(rows, c)
+                if v and a is not None:
+                    old = a["rowspan"]
+                    a["text"] = (a["text"] + " " + c["text"]).strip()
+                    a["rowspan"] = old + c["rowspan"]              # первая строка Б — новая строка, ячейка А растягивается на неё
+                    b[0].remove(c)
+                    if log is not None:
+                        log.append(f"mixed: колонки {a['col_from'] + 1}–{a['col_to']}: дописана, rowspan {old} + {c['rowspan']} = {a['rowspan']}")
+            label = "new_row"                                     # остальное — как новая строка (с протягиванием пустых)
     if label == "split":
         for c in b[0]:
             i, a = find_above(rows, c)

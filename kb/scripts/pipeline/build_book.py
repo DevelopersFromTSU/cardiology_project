@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts/pipeline"))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pdf")
-    ap.add_argument("--joints", default="gemini_full", choices=["local", "gemini", "gemini_full", "rule"], help="кто решает стыки таблиц между страницами")
+    ap.add_argument("--joints", default="rule", choices=["local", "gemini", "gemini_full", "rule"], help="кто решает стыки таблиц между страницами (rule — без модели, локально)")
     ap.add_argument("--vision", default="auto", help="auto (модель роли vision из work/kb/settings.json) | qwen (облако DashScope) | none (только вырезать картинки) | ollama:<модель> | gemini | local")
     ap.add_argument("--adapter", default=str(ROOT / "models/joints_lora_v7_real"))
     ap.add_argument("--chunker", default="rules", choices=["gemini", "rules"], help="кто делит текст раздела на чанки (границы); gemini при сбое откатывается на правила")
