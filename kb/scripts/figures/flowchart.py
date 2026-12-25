@@ -335,6 +335,8 @@ def parse(img):
             for d in heads:
                 edges.append({"src": s["id"], "dst": d["id"], "label": label, "sure": sure})
     nodes, edges = through_labels(nodes, edges)
+    for e in edges:                                  # пометка «проверить»: направление не подтверждено наконечником
+        e["doubt"] = "" if e["sure"] else "наконечника не видно, направление по расположению"
     labelled = {(e["src"], e["dst"]) for e in edges}
     return {"size": [w, h], "nodes": [{k: n[k] for k in ("id", "box", "text", "kind")} for n in nodes],
             "edges": [e for k, e in enumerate(edges) if (e["src"], e["dst"]) not in {(x["src"], x["dst"]) for x in edges[:k]}],

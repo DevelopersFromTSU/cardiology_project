@@ -70,6 +70,14 @@ class Flowchart(unittest.TestCase):
         self.assertIn(("Кровотечение?", "Отменить", "Да"), edges)
         self.assertIn(("Кровотечение?", "Продолжить", "Нет"), edges)
         self.assertEqual(len(edges), 3)
+        self.assertTrue(all(e["sure"] and not e["doubt"] for e in r["edges"]))   # наконечники нарисованы — пометок нет
+
+    def test_vlm_verdict(self):
+        import vlm
+        self.assertEqual(vlm.verdict("3>5", 3, 5), "src_dst")
+        self.assertEqual(vlm.verdict("5 -> 3", 3, 5), "dst_src")
+        self.assertEqual(vlm.verdict("нет", 3, 5), "none")
+        self.assertEqual(vlm.verdict("4>5", 3, 5), "?")
 
     def test_twins(self):
         self.assertEqual(ocr.fix_twins("HeT"), "Нет")
