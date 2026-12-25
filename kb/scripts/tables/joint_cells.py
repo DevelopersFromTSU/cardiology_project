@@ -42,6 +42,16 @@ def above(rows, c):
     return None, None
 
 
+def repeated_header(head_rows, rows_b, max_rows=5):
+    """Сколько первых строк части Б повторяют шапку таблицы (первые строки первой части): те же колонки, rowspan и текст
+    без учёта пробелов — как detect_table_headers у MinerU-Popo. Такие строки при склейке выбрасываются."""
+    sig = lambda r: [(c["col_from"], c["col_to"], c["rowspan"], re.sub(r"\s+", "", c["text"]).lower()) for c in ordered(r)]
+    h = 0
+    while h < min(max_rows, len(head_rows), len(rows_b) - 1) and sig(head_rows[h]) == sig(rows_b[h]):
+        h += 1
+    return h
+
+
 def cell_signal(a_text, b_text):
     """Признаки того, что текст ячейки Б — хвост ячейки А над ней."""
     s = set()

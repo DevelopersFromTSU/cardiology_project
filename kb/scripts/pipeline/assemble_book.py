@@ -163,8 +163,9 @@ def row_pages_for(t, grid, joints):
     parts = grid[t["n"] - 1]["parts"]
     rp = [[parts[0]["page"]] * 2 for _ in parts[0]["rows"]]
     for pa, pb in zip(parts, parts[1:]):
-        ans = joints.get((t["n"], pa["page"], pb["page"]), "new_row")
-        nb = len(pb["rows"])
+        j = joints.get((t["n"], pa["page"], pb["page"])) or {}
+        ans = j.get("answer", "new_row")                     # mixed: первая строка Б остаётся отдельной строкой, как new_row
+        nb = len(pb["rows"]) - j.get("header_rows", 0)        # повторённая шапка при склейке выброшена
         if ans == "split" and rp:
             rp[-1][1] = pb["page"]
             rp += [[pb["page"]] * 2 for _ in range(nb - 1)]
@@ -308,13 +309,13 @@ def assemble(pdf, out=None, chunker="rules"):
     mark_checked(objs, out / "figures_checked.json")
     E = edits.load(out)
     edits.apply_objects(objs, exclude, E)
-    joints = {(j["table"], *j["pages"]): j["answer"] for j in (json.loads((out / "joints.json").read_text(encoding="utf-8")) if (out / "joints.json").exists() else [])}
+    joints = {(j["table"], *j["pages"]): j for j in (json.loads((out / "joints.json").read_text(encoding="utf-8")) if (out / "joints.json").exists() else [])}
     for t in tables:
         o = objs.get(t.get("id") or f"T{t['n']:03d}")
         if o:
             rp = row_pages_for(t, grid, joints)
             o["row_pages"] = rp if len(rp) == len(o["rows"]) else None      # строки добавлены или убраны вручную: страницы по таблице целиком
-            o["split_joint"] = any(k[0] == t["n"] and v == "split" for k, v in joints.items())
+            o["split_joint"] = any(k[0] == t["n"] and v["answer"] == "split" for k, v in joints.items())
     res = sections.build(pdf, exclude=exclude, page_marks=True)
     warn = []
     if not res["sections"]:

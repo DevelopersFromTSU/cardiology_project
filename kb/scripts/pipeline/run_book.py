@@ -26,6 +26,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("DISABLE_KERNEL_MAPPING", "1")       # без загрузки ядер с Hub (офлайн)
 import pymupdf
 from carry_rule import join_parts
+from joint_cells import repeated_header
 from check_book import NOTE, blocks
 from grid_tables import check_table
 from join_tables import page_blocks
@@ -357,9 +358,11 @@ def run_tables(doc, book, out, judge):
             continue
         rows = t["parts"][0]["rows"]
         for pa, pb in zip(t["parts"], t["parts"][1:]):
+            h = repeated_header(t["parts"][0]["rows"], pb["rows"])          # шапка, повторённая на новой странице, выбрасывается
+            pb = {**pb, "rows": pb["rows"][h:]}
             raw, ans, cells = decide(judge, pa, pb)
             key = (pa["page"], pb["page"])
-            joints.append({"table": n, "pages": list(key), "answer": ans, "cells": cells, "raw": raw, "gold": gold.get(key)})
+            joints.append({"table": n, "pages": list(key), "answer": ans, "cells": cells, "header_rows": h, "raw": raw, "gold": gold.get(key)})
             rows = join_parts(rows, pb["rows"], cells)
         title, notes = title_and_notes(doc, t)
         row0 = [flat(c["text"]) for c in rows[0] if flat(c["text"])]

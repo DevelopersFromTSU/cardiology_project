@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/tables"))
 from carry_rule import join_parts  # noqa: E402
-from joint_cells import decide_cells  # noqa: E402
+from joint_cells import decide_cells, repeated_header  # noqa: E402
 
 
 def cell(c0, c1, text, rowspan=1):
@@ -39,6 +39,18 @@ class Decide(unittest.TestCase):
         b = [cell(0, 1, "почечной недостаточности"), cell(1, 2, "Фондапаринукс")]
         cells, ans, _ = decide_cells(a, b)
         self.assertEqual((cells, ans), ([1, 0], "mixed"))
+
+
+class Header(unittest.TestCase):
+    def test_repeated_header(self):
+        head = [[cell(0, 1, "Код АТХ"), cell(1, 2, "Наименование лекарственного\nпрепарата")], [cell(0, 1, "C01BC"), cell(1, 2, "Флекаинид")]]
+        b = [[cell(0, 1, "Код АТХ"), cell(1, 2, "Наименование лекарственного препарата")], [cell(0, 1, "C01BD"), cell(1, 2, "Амиодарон")]]
+        self.assertEqual(repeated_header(head, b), 1)
+
+    def test_no_header_and_header_only_part(self):
+        head = [[cell(0, 1, "Код АТХ"), cell(1, 2, "Препарат")]]
+        self.assertEqual(repeated_header(head, [[cell(0, 1, "C01BD"), cell(1, 2, "Амиодарон")]]), 0)
+        self.assertEqual(repeated_header(head, [[cell(0, 1, "Код АТХ"), cell(1, 2, "Препарат")]]), 0)   # от части не остаётся пусто
 
 
 class Join(unittest.TestCase):
