@@ -38,6 +38,7 @@ TWIN_L = set("ACEHKMOPTXaceopxyBb")
 TO_LAT = str.maketrans("АСЕНКМОРТХасеорхуВЬгпи", "ACEHKMOPTXaceopxyBbrnu")
 CYR_TWIN = set("АСЕНКМОРТХасеорхуВЬгпи")
 SMALL = str.maketrans("ТНМКВ", "тнмкв")      # строчные т, н, м, к, в в этих шрифтах похожи на маленькие заглавные
+MISREAD = {"Her": "Нет", "HeT": "Нет", "Hет": "Нет", "Нeт": "Нет"}      # «Нет» антиквой: т читается как r
 EOK = re.compile(r"\b[EЕ][OО][KК]\s?(I{1,3}[ab]?)\s?([ABCАВС])\b")
 
 
@@ -62,6 +63,7 @@ def fix_twins(text, russian=True):
         if CYR.search(w) and len(w) > 2 and w[1:].translate(SMALL) != w[1:] and any(ch.islower() for ch in w[1:]):
             w = w[0] + w[1:].translate(SMALL)            # «НеТ» -> «Нет», но «ЕОК», «ЭКГ» остаются
         w = re.sub(r"^[Il1]{2}([ab])$", r"II\1", w)
+        w = MISREAD.get(w, w)
         out.append(w)
     return EOK.sub(lambda m: f"ЕОК {m.group(1)} {m.group(2).translate(TO_LAT)}", " ".join(out))
 

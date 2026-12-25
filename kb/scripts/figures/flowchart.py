@@ -11,6 +11,8 @@
 import sys
 from pathlib import Path
 
+import re
+
 import cv2
 import numpy as np
 
@@ -18,10 +20,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ocr  # noqa: E402
 
 DARK = 150          # тёмнее — текст и чёрные рамки
-WIRE = 190          # линии бывают серыми: для линий порог мягче (внутренности рамок и текст к этому времени убраны)
+WIRE = 215          # линии бывают серыми: для линий порог мягче (внутренности рамок и текст к этому времени убраны)
 FILL = 238          # светлее белого фона нет: плашка залита цветом, если пиксель темнее FILL и не тёмный
 SAT = 40            # цветной пиксель (цветная рамка или заливка)
 VIVID = 110         # насыщенный цвет — цветная линия (красные стрелки)
+FAR = 40            # линия не дошла до рамки (наконечник с зазором): узел ищется дальше, но только по ходу линии
+THICK = 10          # линия тоньше; толще — пятно заливки
+CROWD = 8           # линия-шина касается не больше стольких узлов
+TOUCH_FREE = 22     # у надписи без рамки линия обычно останавливается дальше
 TOUCH = 12          # линия касается узла, если подходит к рамке ближе, пикселей
 BAND = 18           # полоса у рамки, где ищется наконечник
 HEAD = 2.0          # наконечник шире линии во столько раз (и не уже 6 пикселей)
@@ -84,21 +90,31 @@ def shapes(gray, sat, lines):
     return boxes
 
 
-def head_width(xs, ys, b):
-    """Ширина линии поперёк направления подхода в полосе BAND у рамки: у наконечника она в разы больше толщины линии."""
+def head_width(xs, ys, b, BAND=BAND):
+    """Ширина линии поперёк направления подхода в полосе BAND у рамки: у наконечника она в разы больше толщины линии.
+    Точка-кружок в начале линии тоже широкая, но сужается постепенно; треугольник за основанием обрывается сразу -> у точки 0."""
     x0, y0, x1, y1 = b
     best = 0
-    for side, sel in (("v", (ys > y1) & (ys <= y1 + BAND) & (xs >= x0 - 4) & (xs <= x1 + 4)),
-                      ("v", (ys < y0) & (ys >= y0 - BAND) & (xs >= x0 - 4) & (xs <= x1 + 4)),
-                      ("h", (xs > x1) & (xs <= x1 + BAND) & (ys >= y0 - 4) & (ys <= y1 + 4)),
-                      ("h", (xs < x0) & (xs >= x0 - BAND) & (ys >= y0 - 4) & (ys <= y1 + 4))):
+    for side, sel, sign in (("v", (ys > y1) & (ys <= y1 + BAND) & (xs >= x0 - 4) & (xs <= x1 + 4), 1),
+                            ("v", (ys < y0) & (ys >= y0 - BAND) & (xs >= x0 - 4) & (xs <= x1 + 4), -1),
+                            ("h", (xs > x1) & (xs <= x1 + BAND) & (ys >= y0 - 4) & (ys <= y1 + 4), 1),
+                            ("h", (xs < x0) & (xs >= x0 - BAND) & (ys >= y0 - 4) & (ys <= y1 + 4), -1)):
         if sel.sum() < 3:
             continue
         a, o = (xs[sel], ys[sel]) if side == "v" else (ys[sel], xs[sel])
-        for v in np.unique(o):                      # строка (или столбец) полосы: ширина = размах пикселей
+        prof = []                                   # ширина по мере удаления от рамки
+        for v in sorted(np.unique(o), key=lambda v: v * sign):
             row = a[o == v]
-            if len(row) == row.max() - row.min() + 1:                 # сплошной отрезок, не две разные линии
-                best = max(best, len(row))
+            prof.append(len(row) if len(row) == row.max() - row.min() + 1 else 0)   # сплошной отрезок, не две линии
+        if not prof:
+            continue
+        k = int(np.argmax(prof))
+        m = prof[k]
+        after, before = prof[k + 1:k + 6], prof[max(0, k - 5):k]
+        wide = lambda part: len([w for w in part if w >= 0.6 * m])
+        if m >= 6 and wide(after) >= 3 and wide(before) >= 3 and abs(wide(after) - wide(before)) <= 1:
+            m = 0                                   # сужается плавно: кружок-точка в начале линии, не наконечник
+        best = max(best, m)
     return best
 
 
@@ -151,6 +167,36 @@ def grow(ink, b, most=14, part=0.6):
     return [x0, y0, x1, y1]
 
 
+def merge_stacked(nodes, gap=8, part=0.8):
+    """Рамки вплотную друг к другу (строки таблицы внутри схемы, пункты в плашке) -> один узел: общая граница — не стрелка."""
+    boxes = [n for n in nodes if n["kind"] == "box"]
+    changed = True
+    while changed:
+        changed = False
+        for a in boxes:
+            for b in boxes:
+                if a is b:
+                    continue
+                A, B = a["box"], b["box"]
+                ox = min(A[2], B[2]) - max(A[0], B[0])
+                oy = min(A[3], B[3]) - max(A[1], B[1])
+                vgap = max(A[1], B[1]) - min(A[3], B[3])
+                hgap = max(A[0], B[0]) - min(A[2], B[2])
+                stacked = -gap <= vgap <= gap and ox >= part * min(A[2] - A[0], B[2] - B[0])
+                side = -gap <= hgap <= gap and oy >= part * min(A[3] - A[1], B[3] - B[1])
+                if stacked or side:
+                    a["box"] = [min(A[0], B[0]), min(A[1], B[1]), max(A[2], B[2]), max(A[3], B[3])]
+                    a["lines"] = a["lines"] + b["lines"]
+                    a.pop("shape", None)
+                    boxes.remove(b)
+                    nodes.remove(b)
+                    changed = True
+                    break
+            if changed:
+                break
+    return nodes
+
+
 def group_free(lines, boxes=(), gap=0.9):
     """Строки вне рамок -> надписи: строки друг под другом с перекрытием по ширине и малым зазором склеиваются,
     если склеенная надпись не накрывает рамку узла."""
@@ -171,10 +217,20 @@ def group_free(lines, boxes=(), gap=0.9):
     return groups
 
 
+def whiten(rgb):
+    """Цветной фон всей картинки (голубой, серый) -> белый: каналы делятся на цвет фона (самый частый цвет по краям)."""
+    edge = np.concatenate([rgb[:4].reshape(-1, 3), rgb[-4:].reshape(-1, 3), rgb[:, :4].reshape(-1, 3), rgb[:, -4:].reshape(-1, 3)])
+    vals, cnt = np.unique(edge // 8, axis=0, return_counts=True)
+    bg = vals[cnt.argmax()] * 8 + 4
+    if bg.min() >= 240 or bg.min() < 150:            # фон и так белый (или край тёмный — рамка рисунка)
+        return rgb
+    return np.clip(rgb.astype(np.float32) * (255.0 / bg), 0, 255).astype(np.uint8)
+
+
 def parse(img):
     from PIL import Image
     im = (Image.open(img) if isinstance(img, (str, Path)) else img).convert("RGB")
-    rgb = np.array(im)
+    rgb = whiten(np.array(im))
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     sat = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[:, :, 1]
     lines = [ln for ln in ocr.lines(im) if ln["text"]]
@@ -187,12 +243,21 @@ def parse(img):
         used |= set(mine)
         nodes.append({"box": b, "lines": [lines[i] for i in mine], "kind": "box"})
     dark = gray < DARK
+    for i, ln in enumerate(lines):                   # строка внутри ромба (буквы касаются сторон): фигура по лучам
+        if i in used:
+            continue
+        e = enclosure(dark, ln["box"])
+        if e and not any(overlap(e, n["box"]) for n in nodes):
+            mine = [j for j, l2 in enumerate(lines) if j not in used and holds(e, l2["box"])]
+            used |= set(mine) | {i}
+            nodes.append({"box": e, "lines": [lines[j] for j in sorted(set(mine) | {i})], "kind": "box", "shape": "rays"})
     for g in group_free([ln for i, ln in enumerate(lines) if i not in used], [n["box"] for n in nodes]):
         e = enclosure(dark, g["box"])
         if e and not any(overlap(e, n["box"]) for n in nodes):
             nodes.append({**g, "box": e, "kind": "box", "shape": "rays"})
         else:
             nodes.append({**g, "kind": "free"})
+    nodes = merge_stacked(nodes)
     for k, n in enumerate(sorted(nodes, key=lambda n: (n["box"][1] // 20, n["box"][0]))):
         n["id"] = k + 1
         n["text"] = "\n".join(ln["text"] for ln in sorted(n["lines"], key=lambda l: (l["box"][1] // 8, l["box"][0])))
@@ -220,17 +285,38 @@ def parse(img):
         x, y, bw, bh, a = st[i]
         if a < 15 or max(bw, bh) < 12:
             continue
+        if a / (bw + bh) > THICK and a > 0.01 * w * h:   # толстое и большое пятно — заливка или градиент; стрелка-блок меньше
+            continue
         ys, xs = np.nonzero(lab[y:y + bh, x:x + bw] == i)
         xs, ys = xs + x, ys + y
         touch = []
         for n in nodes:
             x0, y0, x1, y1 = n["outer"]
-            near = (xs >= x0 - TOUCH) & (xs <= x1 + TOUCH) & (ys >= y0 - TOUCH) & (ys <= y1 + TOUCH)
+            r = TOUCH if n["kind"] == "box" else TOUCH_FREE
+            near = (xs >= x0 - r) & (xs <= x1 + r) & (ys >= y0 - r) & (ys <= y1 + r)
             if near.any():
                 touch.append((n, head_width(xs, ys, n["outer"])))
-        boxes_t = [(n, c) for n, c in touch if n["kind"] == "box" or len(n["text"]) > 25]
-        short = [(n, c) for n, c in touch if (n, c) not in boxes_t]
-        if len(boxes_t) >= 2:                        # линия между рамками: короткие надписи у неё — подписи
+        if len(touch) < 2:                           # конец линии с зазором до рамки
+            vert = bh >= bw
+            for n in nodes:
+                if any(n is t for t, _ in touch):
+                    continue
+                x0, y0, x1, y1 = n["outer"]
+                if vert:                             # вертикальная линия: узел выше или ниже, по x напротив её конца
+                    top, bot = xs[ys <= ys.min() + 3], xs[ys >= ys.max() - 3]
+                    hit = (0 <= ys.min() - y1 < FAR and ((top >= x0) & (top <= x1)).any()) or \
+                          (0 <= y0 - ys.max() < FAR and ((bot >= x0) & (bot <= x1)).any())
+                else:                                # горизонтальная: узел левее или правее, по y напротив конца
+                    lft, rgt = ys[xs <= xs.min() + 3], ys[xs >= xs.max() - 3]
+                    hit = (0 <= xs.min() - x1 < FAR and ((lft >= y0) & (lft <= y1)).any()) or \
+                          (0 <= x0 - xs.max() < FAR and ((rgt >= y0) & (rgt <= y1)).any())
+                if hit:
+                    touch.append((n, head_width(xs, ys, n["outer"], FAR)))
+        if len(touch) > CROWD:                       # касается чуть ли не всего рисунка: фон или рамка всего рисунка
+            continue
+        boxes_t = [(n, c) for n, c in touch if n["kind"] == "box"]
+        short = [(n, c) for n, c in touch if n["kind"] != "box"]
+        if len(boxes_t) >= 2:                        # линия между рамками: надписи у неё — подписи
             labels = [n for n, _ in short]
         else:                                        # линия от рамки к надписи (текст в ромбе, плашка без рамки) — надпись узел
             boxes_t, labels = boxes_t + short, []
@@ -239,18 +325,54 @@ def parse(img):
         lo = min(c for _, c in boxes_t)
         heads = [n for n, c in boxes_t if c >= max(6, HEAD * max(lo, 2))]
         sure = bool(heads) and len(heads) < len(boxes_t)
-        if not sure:                                 # наконечник не виден: сверху вниз, слева направо
-            order = sorted(boxes_t, key=lambda t: (center(t[0]["box"])[1], center(t[0]["box"])[0]))
+        if not sure:                                 # наконечник не виден: вдоль линии — слева направо или сверху вниз
+            axis = 0 if bw > bh else 1
+            order = sorted(boxes_t, key=lambda t: (center(t[0]["box"])[axis], center(t[0]["box"])[1 - axis]))
             heads = [n for n, _ in order[1:]]
         tails = [n for n, _ in boxes_t if n not in heads]
         label = " ".join(n["text"].replace("\n", " ") for n in labels)
         for s in tails:
             for d in heads:
                 edges.append({"src": s["id"], "dst": d["id"], "label": label, "sure": sure})
+    nodes, edges = through_labels(nodes, edges)
     labelled = {(e["src"], e["dst"]) for e in edges}
     return {"size": [w, h], "nodes": [{k: n[k] for k in ("id", "box", "text", "kind")} for n in nodes],
             "edges": [e for k, e in enumerate(edges) if (e["src"], e["dst"]) not in {(x["src"], x["dst"]) for x in edges[:k]}],
             "lines": len(labelled)}
+
+
+COND = re.compile(r"^(да|нет|при |если|в течение|через|после|до |≥|≤|<|>|\d)", re.I)
+
+
+def through_labels(nodes, edges):
+    """Надпись-условие на линии режет её надвое: a — «Нет» — b. Такая надпись (свободная, похожа на условие или совсем
+    короткая) становится подписью связи a -> b. Направление: куда от надписи виден наконечник — выход, остальные — вход;
+    если наконечников нет — сверху вниз, слева направо."""
+    by = {n["id"]: n for n in nodes}
+    for n in nodes:
+        if n["kind"] != "free" or not (COND.match(n["text"]) or len(n["text"]) <= 5):
+            continue
+        mine = [e for e in edges if n["id"] in (e["src"], e["dst"])]
+        other = lambda e: e["dst"] if e["src"] == n["id"] else e["src"]
+        outs = [other(e) for e in mine if e["src"] == n["id"] and e["sure"]]
+        ins = [other(e) for e in mine if e["dst"] == n["id"] and e["sure"]]
+        rest = [other(e) for e in mine if not e["sure"]]
+        if not outs:
+            if len(rest) + len(ins) < 2:
+                continue
+            if not ins:                              # ни одного наконечника: выше-левее — вход, остальные — выход
+                rest.sort(key=lambda i: (center(by[i]["box"])[1], center(by[i]["box"])[0]))
+                ins, rest = rest[:1], rest[1:]
+            outs, rest = rest, []
+        ins = ins + rest
+        if len(ins) != 1:
+            continue
+        sure = all(e["sure"] for e in mine)
+        for o in outs:
+            edges.append({"src": ins[0], "dst": o, "label": n["text"].replace("\n", " "), "sure": sure})
+        edges[:] = [e for e in edges if all(e is not m for m in mine)]
+        n["kind"] = "label"
+    return nodes, edges
 
 
 def draw(img, res, path):
