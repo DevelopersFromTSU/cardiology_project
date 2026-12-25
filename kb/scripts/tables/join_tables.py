@@ -18,7 +18,7 @@
 import argparse, json, re, shutil, urllib.request
 from pathlib import Path
 import pymupdf
-from prepare_tables import ROOT, cell_text, column_edges, regions, region_cells, show, title_of
+from prepare_tables import ROOT, cell_text, column_edges, edge_stubs, regions, region_cells, show, title_of
 from restore_llm import joint, unfinished
 
 PROMPT = """Таблица из клинических рекомендаций могла разорваться на границе двух страниц. Тебе даны три строки; ячейки строки разделены знаком |.
@@ -46,7 +46,7 @@ BREAK = [{"col": 0, "rowspan": 1, "colspan": 1, "bbox": [0, 0, 0, 0], "text": "-
 def page_blocks(doc, p):
     """Блоки страницы сверху вниз. Текст внутри таблиц в обычный текст не попадает."""
     page = doc[p - 1]
-    regs = regions(page)
+    regs = sorted(regions(page) + edge_stubs(doc, p), key=lambda r: r.y0)    # + однострочные куски таблиц у края страницы
     blocks = []
     for r in regs:
         rows = {}

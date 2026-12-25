@@ -138,6 +138,32 @@ def regions(page):
     return sorted(out, key=lambda r: r.y0)
 
 
+def _short_regions(page):
+    drawn = [g for g in page.get_drawings() if not (g["type"] == "f" and g["fill"] and min(g["fill"]) > 0.98)]
+    out = [r for r in page.cluster_drawings(drawings=drawn, x_tolerance=3, y_tolerance=3) if r.width > 200 and 10 < r.height <= 25] if drawn else []
+    return [r for r in out if page.get_text(clip=r).strip()]
+
+
+def edge_stubs(doc, p):
+    """Куски таблиц ниже порога высоты regions (одна строка 10–25 pt): хвост таблицы вверху страницы или её начало внизу.
+    Берутся, только если на соседней странице у этого края таблица той же ширины (±10 %): иначе это рамка вокруг текста."""
+    page = doc[p - 1]
+    H, out = page.rect.height, []
+    same = lambda a, b: abs(a.width - b.width) / min(a.width, b.width) < 0.10
+    for r in _short_regions(page):
+        if r.y0 < 0.2 * H and p > 1:
+            prev = doc[p - 2]
+            rs = regions(prev)
+            if rs and rs[-1].y1 > 0.75 * prev.rect.height and same(rs[-1], r):
+                out.append(r)
+        elif r.y1 > 0.8 * H and p < doc.page_count:
+            nxt = doc[p]
+            rs = regions(nxt)
+            if rs and rs[0].y0 < 0.25 * nxt.rect.height and same(rs[0], r):
+                out.append(r)
+    return out
+
+
 def line_positions(page, region, horizontal):
     pos = []
     for g in page.get_drawings():

@@ -28,7 +28,7 @@ import pymupdf
 from carry_rule import join_parts
 from check_book import NOTE, blocks
 from grid_tables import check_table
-from join_tables import line, mark_breaks, page_blocks
+from join_tables import page_blocks
 import sections
 
 SKIP = set()   # страницы начала книги и списка литературы: таблицы и картинки на них не ищем (см. sections.skip_pages)
@@ -38,17 +38,32 @@ CAPTION = re.compile(r"^\s*(Рис\.|Рисунок|Схема)\s*\.?\s*[\dА-Я
 
 
 # ---------------------------------------------------------------- таблицы
+def mark_joints(doc, pages, log_path=None):
+    """Стыки таблиц по правилам joint_rules (подход MinerU-Popo): пометки continues_prev/continues_next и журнал решений."""
+    from joint_rules import candidates, decide, noise_filter
+    log = []
+    for pa, ta, pb, tb, f in candidates(doc, pages, noise_filter(doc)):
+        ok, rule, why = decide(f)
+        if ok:
+            ta["continues_next"] = tb["continues_prev"] = True
+        log.append({"pages": [pa, pb], "joined": ok, "rule": rule, "why": why,
+                    **{k: f[k] for k in ("caption_a", "caption_b", "marker_b", "width_diff", "cols_a", "cols_b", "edges_match")}})
+    if log_path:
+        log_path.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+    return log
+
+
 def extract_tables(doc, cache):
     if cache.exists():
         return [t for t in json.loads(cache.read_text(encoding="utf-8")) if not all(p in SKIP for p in t["pages"])]
     pages = {p: ([] if p in SKIP else page_blocks(doc, p)) for p in range(1, doc.page_count + 1)}
-    mark_breaks(pages)
+    mark_joints(doc, pages, cache.parent / "joint_rules.json")
     chains, cur = [], None
     for p, bl in pages.items():
         for b in bl:
             if b["type"] != "table":
                 continue
-            if b.get("continues_prev") and cur and not line(b["rows"][0]).startswith("Таблица"):
+            if b.get("continues_prev") and cur:
                 cur["parts"].append((p, b))
             else:
                 cur = {"title": b["title"], "parts": [(p, b)]}
