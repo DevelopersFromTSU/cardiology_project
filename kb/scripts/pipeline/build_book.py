@@ -21,7 +21,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pdf")
     ap.add_argument("--joints", default="rule", choices=["local", "gemini", "gemini_full", "rule"], help="кто решает стыки таблиц между страницами (rule — без модели, локально)")
-    ap.add_argument("--vision", default="auto", help="auto (модель роли vision из work/kb/settings.json) | qwen (облако DashScope) | none (только вырезать картинки) | ollama:<модель> | gemini | local")
+    ap.add_argument("--vision", default="auto", help="auto (модель роли vision из work/kb/settings.json) | cv (локально на CPU: OCR + OpenCV, тип картинки — qwen3.5:4b в Ollama) | qwen (облако DashScope) | none (только вырезать картинки) | ollama:<модель> | gemini | local")
     ap.add_argument("--adapter", default=str(ROOT / "models/joints_lora_v7_real"))
     ap.add_argument("--chunker", default="rules", choices=["gemini", "rules"], help="кто делит текст раздела на чанки (границы); gemini при сбое откатывается на правила")
     ap.add_argument("--only", choices=["assemble"], help="пересобрать только дерево и чанки")

@@ -63,7 +63,9 @@ def fix_twins(text, russian=True):
         if CYR.search(w) and len(w) > 2 and w[1:].translate(SMALL) != w[1:] and any(ch.islower() for ch in w[1:]):
             w = w[0] + w[1:].translate(SMALL)            # «НеТ» -> «Нет», но «ЕОК», «ЭКГ» остаются
         w = re.sub(r"^[Il1]{2}([ab])$", r"II\1", w)
+        w = re.sub(r"^[Il1]{1,3}([ab]?)([ABC])$", lambda m: "I" * len(m.group(0)[:-1 - len(m.group(1))]) + m.group(1) + " " + m.group(2), w)   # «llaC» -> «IIa C»
         w = MISREAD.get(w, w)
+        w = re.sub(r"^[HН][eе][tTтТr]([.,:;)]?)$", r"Нет\1", w)              # «Het», «HeT», «Her» -> «Нет»
         out.append(w)
     return EOK.sub(lambda m: f"ЕОК {m.group(1)} {m.group(2).translate(TO_LAT)}", " ".join(out))
 

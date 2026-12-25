@@ -81,8 +81,11 @@ class Flowchart(unittest.TestCase):
 
     def test_twins(self):
         self.assertEqual(ocr.fix_twins("HeT"), "Нет")
+        self.assertEqual(ocr.fix_twins("Het"), "Нет")
         self.assertEqual(ocr.fix_twins("EOKIB"), "ЕОК I B")
         self.assertEqual(ocr.fix_twins("EOK Ila C"), "ЕОК IIa C")
+        self.assertEqual(ocr.fix_twins("ЕОК llaC"), "ЕОК IIa C")
+        self.assertEqual(ocr.fix_twins("ЕОК IB"), "ЕОК I B")
         self.assertEqual(ocr.fix_twins("QRS-комплексами"), "QRS-комплексами")
         self.assertEqual(ocr.fix_twins("suргаvеntriсulаr tасhусаrdiа"), "supraventricular tachycardia")
 

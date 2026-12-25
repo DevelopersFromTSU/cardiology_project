@@ -3,7 +3,7 @@
 Запуск из корня проекта (.venv: pymupdf, torch, peft, bitsandbytes):
     ../.venv/Scripts/python.exe scripts/pipeline/run_book.py "книга.pdf" --joints local --vision ollama:qwen3-vl:8b-instruct
     --joints  local (адаптер LoRA на Qwen3-4B, --adapter) | gemini | rule (только правила кода)
-    --vision  qwen (облако DashScope) | ollama:<модель> | gemini | local | none (только вырезать картинки)
+    --vision  cv (локально на CPU: OCR + OpenCV, тип — qwen3.5:4b в Ollama) | qwen (облако DashScope) | ollama:<модель> | gemini | local | none (только вырезать картинки)
     --stages  tables,figures (по умолчанию оба)
 Результат: work/pipeline/<книга>/
     tables.md, tables.json   таблицы после склейки (строки через « | »), с названием и сносками
@@ -390,6 +390,17 @@ VCACHE = {"path": None, "data": {}}   # ответы модели по хешу 
 def describe(png, vision):
     if vision == "none":
         return {"kind": None, "title": "", "text": ""}
+    if vision == "cv":                                  # локально на CPU: тип — qwen3.5:4b, текст — OCR, блок-схема — код
+        sys.path.insert(0, str(ROOT / "scripts/figures"))
+        from figures_local import describe as local_describe
+        key = hashlib.sha1(png).hexdigest() + ":cv:v1"
+        if key in VCACHE["data"]:
+            return VCACHE["data"][key]
+        r = local_describe(png)
+        if VCACHE["path"] and not r.get("error"):
+            VCACHE["data"][key] = r
+            VCACHE["path"].write_text(json.dumps(VCACHE["data"], ensure_ascii=False), encoding="utf-8")
+        return r
     from figures_read import read_figure, VERSION
     from llm import settings
     tag = settings()["detector"]

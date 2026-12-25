@@ -335,6 +335,7 @@ def parse(img):
             for d in heads:
                 edges.append({"src": s["id"], "dst": d["id"], "label": label, "sure": sure})
     nodes, edges = through_labels(nodes, edges)
+    stray_labels(nodes, edges)
     for e in edges:                                  # пометка «проверить»: направление не подтверждено наконечником
         e["doubt"] = "" if e["sure"] else "наконечника не видно, направление по расположению"
     labelled = {(e["src"], e["dst"]) for e in edges}
@@ -375,6 +376,47 @@ def through_labels(nodes, edges):
         edges[:] = [e for e in edges if all(e is not m for m in mine)]
         n["kind"] = "label"
     return nodes, edges
+
+
+def seg_dist(p, a, b):
+    ax, ay = a; bx, by = b; px, py = p
+    dx, dy = bx - ax, by - ay
+    t = 0 if dx == dy == 0 else max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return ((ax + t * dx - px) ** 2 + (ay + t * dy - py) ** 2) ** 0.5
+
+
+def stray_labels(nodes, edges, near=70):
+    """Условие («Да», «Нет») стоит у стрелки, но линии не касается -> подпись ближайшей связи без подписи (в пределах near)."""
+    by = {n["id"]: n for n in nodes}
+    used = {i for e in edges for i in (e["src"], e["dst"])}
+    for n in nodes:
+        if n["kind"] != "free" or n["id"] in used or not COND.match(n["text"]) or len(n["text"]) > 25:
+            continue
+        c = center(n["box"])
+        best = None
+        for e in edges:
+            if e["label"]:
+                continue
+            A, B = by[e["src"]]["box"], by[e["dst"]]["box"]
+            if B[1] > A[3]:                          # стрелка вниз: подпись между низом начала и верхом конца
+                if not (A[3] - 15 <= c[1] <= B[1] + 15):
+                    continue
+                d = seg_dist(c, ((A[0] + A[2]) / 2, A[3]), ((B[0] + B[2]) / 2, B[1]))
+            elif B[0] > A[2] or A[0] > B[2]:         # стрелка вбок: подпись между боками
+                lo, hi = (A[2], B[0]) if B[0] > A[2] else (B[2], A[0])
+                if not (lo - 15 <= c[0] <= hi + 15):
+                    continue
+                d = seg_dist(c, center(A), center(B))
+            else:
+                continue
+            if d < near and (best is None or d < best[0]):
+                best = (d, e)
+        if best:
+            best[1]["label"] = n["text"].replace("\n", " ")
+            n["kind"] = "label"
+    for n in nodes:                                  # надписи, ставшие подписями связей при поиске линий
+        if n["kind"] == "free" and n["id"] not in used and any(e["label"] and n["text"].replace("\n", " ") in e["label"] for e in edges):
+            n["kind"] = "label"
 
 
 def draw(img, res, path):

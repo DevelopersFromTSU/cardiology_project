@@ -116,6 +116,9 @@ def object_reasons(o, words):
         out.append(r("lost_numbers", "error", "числа есть на картинке, но не в описании: " + ", ".join(sorted(miss)[:8])))
     if o.get("restored"):
         out.append(r("disputed", "warn", "модель спорила сама с собой при сверке картинки"))
+    for d in o.get("doubts") or []:                    # связи блок-схемы без подтверждения наконечником — чанкам с этим блоком
+        out.append({**r("edge_doubt", "warn", f"связь схемы «{d['src'][:30]}» -> «{d['dst'][:30]}»: {d['text']}"),
+                    "about": [d["src"][:20], d["dst"][:20]]})
     return out
 
 
@@ -138,5 +141,7 @@ def build(chunks, objs, layout, approx, words, E):
         p0 = c.get("page") or 0
         p1 = c.get("page_end") or p0
         rs = [x for x in rs if "pages" not in x or (p0 and p0 <= x["pages"][1] and p1 >= x["pages"][0])]   # причина про стык — чанкам его страниц
+        flat = " ".join(c["text"].split())
+        rs = [x for x in rs if "about" not in x or any(a and a in flat for a in x["about"])]           # связь схемы — чанкам с её блоками
         out[c["id"]] = verdict(rs, edits.review_of(E, c["text"]))
     return out

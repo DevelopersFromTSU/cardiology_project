@@ -68,7 +68,8 @@ def build_objects(grid, tables, figures):
         exclude.setdefault(f["page"] - 1, []).append((box, f"[[{oid}]]"))
         objs[oid] = {"id": oid, "type": "figure", "kind": f.get("kind"), "title": f.get("title") or "", "caption": f.get("caption") or "",
                      "pages": [f["page"]], "file": f.get("file"), "text": "\n".join([clean_missing(f.get("text") or "", f)] + (f.get("notes") or [])).replace("\xad ", "– "), "by": f.get("by"), "error": f.get("error"),
-                     "blocks": f.get("blocks"), "restored": (f.get("review") or {}).get("restored")}
+                     "blocks": f.get("blocks"), "restored": (f.get("review") or {}).get("restored"),
+                     "doubts": f.get("doubts") or []}
     return objs, exclude
 
 
