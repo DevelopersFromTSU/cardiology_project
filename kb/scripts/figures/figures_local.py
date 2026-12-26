@@ -1,4 +1,5 @@
-"""Картинка -> описание полностью локально (CPU): тип — qwen3.5:4b (Ollama), текст — OCR, блок-схема — код (flowchart.py).
+"""Картинка -> описание полностью локально (CPU): тип — qwen3.5:4b (Ollama), текст — OCR, блок-схема — код (flowchart.py),
+шкала из цветных кружков — код (matrix.py), таблица картинкой — код (table_image.py).
 
     describe(png_bytes) -> {"kind", "title", "text", "blocks", "doubts", "missing"}
 blocks — строки OCR (по ним quality.py сверяет слова и числа описания с картинкой), doubts — связи схемы, которые не
@@ -14,7 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flowchart  # noqa: E402
+import matrix  # noqa: E402
 import ocr  # noqa: E402
+import table_image  # noqa: E402
 import vlm  # noqa: E402
 
 KINDS = ("flowchart", "table", "matrix", "chart", "infographic", "other")
@@ -126,8 +129,32 @@ def describe(png):
         res = flowchart.parse(im)
         title, text = tree_text(res)
         name = {n["id"]: one_line(n["text"])[:40] for n in res["nodes"]}
-        doubts = [{"src": name[e["src"]], "dst": name[e["dst"]], "text": e["doubt"]} for e in res["edges"] if e.get("doubt")]
+        doubts = [{"kind": "edge", "src": name[e["src"]], "dst": name[e["dst"]], "text": e["doubt"]}
+                  for e in res["edges"] if e.get("doubt")]
         lines = [{"box": n["box"], "text": n["text"]} for n in res["nodes"]]
+    elif kind in ("matrix", "table"):
+        res = matrix.parse(im) if kind == "matrix" else None          # шкала из цветных кружков
+        if res:
+            title, text = matrix.text(res)
+            doubts = []
+            for b in res["blocks"]:                                   # одна пометка на строку группы с сомнительным числом
+                for g, name in enumerate(res["groups"]):
+                    bad = [c for rw in b["rows"] if g < len(rw["groups"]) for c in rw["groups"][g] if not c["sure"]]
+                    if bad:
+                        where = ", ".join(x for x in (b["label"], name) if x)
+                        doubts.append({"kind": "cell", "src": where, "dst": "",
+                                       "text": "; ".join(f"«{c['value'] or '?'}»: {c['doubt']}" for c in bad)})
+            # строки OCR для сверки — только вошедшие в описание: цифры повёрнутых подписей OCR читает мусором
+            lines = [{"box": l["box"], "text": l["text"]} for l in res["above"] + res["rest"] if l["text"] in text] + \
+                    [{"box": c["box"], "text": c["value"]} for c in res["cells"] if c["value"]]
+        else:
+            res = table_image.parse(im)
+            if res and res["rows"]:
+                title, text = table_image.text(res)
+                lines, doubts = res["lines"], []
+            else:
+                lines = ocr.lines(im)
+                title, text, doubts = "", reading_text(lines), []
     else:
         lines = ocr.lines(im)
         title, text, doubts = "", reading_text(lines), []

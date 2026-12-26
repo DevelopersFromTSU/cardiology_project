@@ -60,8 +60,11 @@ def fix_twins(text, russian=True):
                 w = w.translate(TWINS) if len(cyr_l) >= len(lat_l) else w.translate(TO_LAT)
         elif lat_twin and russian and len(w) >= 2:
             w = w.translate(TWINS)
-        if CYR.search(w) and len(w) > 2 and w[1:].translate(SMALL) != w[1:] and any(ch.islower() for ch in w[1:]):
-            w = w[0] + w[1:].translate(SMALL)            # «НеТ» -> «Нет», но «ЕОК», «ЭКГ» остаются
+        parts = w.split("-")                             # по частям через дефис: «АВ-блокада» не трогаем
+        for i, p in enumerate(parts):
+            if CYR.search(p) and len(p) > 2 and p[1:].translate(SMALL) != p[1:] and any(ch.islower() for ch in p[1:]):
+                parts[i] = p[0] + p[1:].translate(SMALL)  # «НеТ» -> «Нет», но «ЕОК», «ЭКГ» остаются
+        w = "-".join(parts)
         w = re.sub(r"^[Il1]{2}([ab])$", r"II\1", w)
         w = re.sub(r"^[Il1]{1,3}([ab]?)([ABC])$", lambda m: "I" * len(m.group(0)[:-1 - len(m.group(1))]) + m.group(1) + " " + m.group(2), w)   # «llaC» -> «IIa C»
         w = MISREAD.get(w, w)
@@ -70,13 +73,13 @@ def fix_twins(text, russian=True):
     return EOK.sub(lambda m: f"ЕОК {m.group(1)} {m.group(2).translate(TO_LAT)}", " ".join(out))
 
 
-def lines(img):
+def lines(img, cls=True):
     """img: PIL.Image или путь -> строки текста с рамками в координатах исходной картинки."""
     from PIL import Image
     im = Image.open(img) if isinstance(img, (str, Path)) else img
     im = im.convert("RGB")
     big = im.resize((im.width * SCALE, im.height * SCALE), Image.LANCZOS)
-    res, _ = engine()(np.array(big)[:, :, ::-1])
+    res, _ = engine()(np.array(big)[:, :, ::-1], use_cls=cls)     # cls=False: не переворачивать строки («611-001»)
     res = res or []
     russian = sum(len(CYR.findall(r[1])) for r in res) > sum(len(LAT_ONLY.findall(r[1])) for r in res)
     out = []

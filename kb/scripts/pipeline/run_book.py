@@ -393,7 +393,7 @@ def describe(png, vision):
     if vision == "cv":                                  # локально на CPU: тип — qwen3.5:4b, текст — OCR, блок-схема — код
         sys.path.insert(0, str(ROOT / "scripts/figures"))
         from figures_local import describe as local_describe
-        key = hashlib.sha1(png).hexdigest() + ":cv:v1"
+        key = hashlib.sha1(png).hexdigest() + ":cv:v2"
         if key in VCACHE["data"]:
             return VCACHE["data"][key]
         r = local_describe(png)

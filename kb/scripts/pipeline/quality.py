@@ -116,9 +116,13 @@ def object_reasons(o, words):
         out.append(r("lost_numbers", "error", "числа есть на картинке, но не в описании: " + ", ".join(sorted(miss)[:8])))
     if o.get("restored"):
         out.append(r("disputed", "warn", "модель спорила сама с собой при сверке картинки"))
-    for d in o.get("doubts") or []:                    # связи блок-схемы без подтверждения наконечником — чанкам с этим блоком
-        out.append({**r("edge_doubt", "warn", f"связь схемы «{d['src'][:30]}» -> «{d['dst'][:30]}»: {d['text']}"),
-                    "about": [d["src"][:20], d["dst"][:20]]})
+    for d in o.get("doubts") or []:                    # сомнения разбора картинки без модели — чанкам с этим местом
+        if d.get("kind") == "cell":                    # число шкалы риска: чтения разошлись или не растёт с соседними
+            out.append({**r("cell_doubt", "warn", f"число шкалы ({d['src'][:40]}) {d['text'][:160]}"),
+                        "about": [d["src"].split(",")[0][:20]]})
+        else:                                          # связь блок-схемы без наконечника
+            out.append({**r("edge_doubt", "warn", f"связь схемы «{d['src'][:30]}» -> «{d['dst'][:30]}»: {d['text']}"),
+                        "about": [d["src"][:20], d["dst"][:20]]})
     return out
 
 
