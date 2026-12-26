@@ -6,7 +6,8 @@
 3. Направление: у конца со стрелкой пикселей больше (наконечник); если по наконечнику не понять — сверху вниз, слева направо.
    Надпись, которой касается линия и которая не в рамке, — подпись связи.
 
-    parse(img) -> {"nodes": [{"id", "box", "text", "kind": box|free}], "edges": [{"src", "dst", "label", "sure"}]}
+    parse(img) -> {"nodes": [{"id", "box", "text", "kind": box|free|label|caption}], "edges": [{"src", "dst", "label", "sure"}]}
+    caption — подпись дорожки, label — надпись, ставшая подписью связи. Подробно: kb/docs/FLOWCHART.md
 """
 import sys
 from pathlib import Path
@@ -30,9 +31,12 @@ CROWD = 8           # линия-шина касается не больше с�
 TOUCH_FREE = 22     # у надписи без рамки линия обычно останавливается дальше
 TOUCH = 12          # линия касается узла, если подходит к рамке ближе, пикселей
 BAND = 18           # полоса у рамки, где ищется наконечник
-HEAD = 2.0
-WIDEST = 60         # наконечник не шире, пикселей
-DEBUG = False          # наконечник шире линии во столько раз (и не уже 6 пикселей)
+HEAD = 2.0          # наконечник шире линии во столько раз (и не уже 6 пикселей)
+WIDEST = 60         # наконечник не шире, пикселей: шире — линия вдоль бока рамки
+DEBUG = False       # печатать каждую линию: каких узлов касается и ширину наконечника у каждого
+
+
+ARROW = re.compile(r"[↓↑→←⟶⟵▼▲►◄>vVˇ<\-–—|.,:']{1,3}")
 
 
 def inside(b, x, y, pad=0):
@@ -88,7 +92,10 @@ def shapes(gray, sat, lines):
             continue
         if any(inside(o, *center(b)) and all(holds(o, ln["box"]) for ln in has) for o in boxes):
             continue                                # тот же текст уже в рамке поменьше
-        boxes.append(b)
+        if any(o[0] >= b[0] and o[1] >= b[1] and o[2] <= b[2] and o[3] <= b[3] and
+               any(not holds(o, ln["box"]) for ln in has) for o in boxes):
+            continue                                # внутри целиком другой блок, а текст не только его: фон дорожки
+        boxes.append(b)                             # или рамка группы, а не узел
     return boxes
 
 
@@ -220,6 +227,51 @@ def group_free(lines, boxes=(), gap=0.9):
     return groups
 
 
+def attach_pieces(nodes, dark):
+    """Строка текста рамки, которая не попала внутрь найденной фигуры (ромб нашёлся по верхней части текста), —
+    свободная надпись вплотную под рамкой или над ней, по центру рамки, без линии в зазоре -> часть текста этой рамки."""
+    for f in [n for n in nodes if n["kind"] == "free"]:
+        if is_label(f):
+            continue
+        F = f["box"]
+        hgt = min(ln["box"][3] - ln["box"][1] for ln in f["lines"])
+        best = None
+        for b in nodes:
+            if b["kind"] != "box":
+                continue
+            B = b["box"]
+            if abs(center(F)[0] - center(B)[0]) > 0.15 * (B[2] - B[0]) + 10 or F[2] - F[0] > 1.3 * (B[2] - B[0]):
+                continue
+            gap = F[1] - B[3] if center(F)[1] > center(B)[1] else B[1] - F[3]
+            if not -hgt <= gap <= 0.8 * hgt:
+                continue
+            g0, g1 = sorted((B[3], F[1]) if center(F)[1] > center(B)[1] else (F[3], B[1]))
+            xs = slice(max(0, F[0]), F[2])
+            if g1 - g0 > 2 and dark[g0 + 1:g1, xs].any(axis=1).all():
+                continue                                 # в зазоре сплошь краска — линия или рамка между ними
+            if best is None or gap < best[0]:
+                best = (gap, b)
+        if best:
+            b = best[1]
+            b["box"] = [min(b["box"][0], F[0]), min(b["box"][1], F[1]), max(b["box"][2], F[2]), max(b["box"][3], F[3])]
+            b["lines"] = b["lines"] + f["lines"]
+            nodes.remove(f)
+    return nodes
+
+
+def lanes(nodes, w, tol=8):
+    """Подписи дорожек: три и больше надписи без рамки в левой трети картинки с общим правым (или левым) краем
+    («ПМК», «ДИАГНОЗ», «РЕПЕРФУЗИЯ» в ИМпST) -> вид caption: в тексте остаются, но линии к ним не ведут."""
+    text = lambda n: cond_text(" ".join(ln["text"] for ln in n["lines"]))
+    cand = [n for n in nodes if n["kind"] == "free" and not COND.match(text(n)) and n["box"][2] < 0.3 * w]
+    for k in (2, 0):
+        for n in cand:
+            col = [m for m in cand if abs(m["box"][k] - n["box"][k]) <= tol]
+            if len(col) >= 3:
+                for m in col:
+                    m["kind"] = "caption"
+
+
 def whiten(rgb):
     """Цветной фон всей картинки (голубой, серый) -> белый: каналы делятся на цвет фона (самый частый цвет по краям)."""
     edge = np.concatenate([rgb[:4].reshape(-1, 3), rgb[-4:].reshape(-1, 3), rgb[:, :4].reshape(-1, 3), rgb[:, -4:].reshape(-1, 3)])
@@ -236,7 +288,8 @@ def parse(img):
     rgb = whiten(np.array(im))
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     sat = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[:, :, 1]
-    lines = [ln for ln in ocr.lines(im, cls=False) if ln["text"]]   # без поворота строк: иначе строка в тонкой рамке теряется
+    lines = [ln for ln in ocr.lines(im, cls=False)    # без поворота строк: иначе строка в тонкой рамке теряется
+             if ln["text"] and not ARROW.fullmatch(ln["text"].strip())]   # «↓», «V» — нарисованная стрелка, не текст
     nodes = []
     used = set()
     for b in shapes(gray, sat, lines):
@@ -260,6 +313,8 @@ def parse(img):
             nodes.append({**g, "box": e, "kind": "box", "shape": "rays"})
         else:
             nodes.append({**g, "kind": "free"})
+    nodes = attach_pieces(nodes, dark)
+    lanes(nodes, w=gray.shape[1])
     nodes = merge_stacked(nodes)
     for k, n in enumerate(sorted(nodes, key=lambda n: (n["box"][1] // 20, n["box"][0]))):
         n["id"] = k + 1
@@ -294,6 +349,8 @@ def parse(img):
         xs, ys = xs + x, ys + y
         touch = []
         for n in nodes:
+            if n["kind"] == "caption":
+                continue
             x0, y0, x1, y1 = n["outer"]
             r = TOUCH if n["kind"] == "box" else TOUCH_FREE
             near = (xs >= x0 - r) & (xs <= x1 + r) & (ys >= y0 - r) & (ys <= y1 + r)
@@ -303,7 +360,7 @@ def parse(img):
                                                                 # у линии — не концы)
             vert = bh >= bw
             for n in nodes:
-                if any(n is t for t, _ in touch):
+                if n["kind"] == "caption" or any(n is t for t, _ in touch):
                     continue
                 x0, y0, x1, y1 = n["outer"]
                 if vert:                             # вертикальная линия: узел выше или ниже, по x напротив её конца
@@ -370,7 +427,7 @@ def cond_text(t):
 def is_label(n):
     """Надпись-условие, которая может быть подписью связи: свободная (похожа на условие или совсем короткая) или
     маленькая рамка (кружок, квадратик) с одним «да»/«нет» — такую рамку OpenCV принимает за узел."""
-    t = cond_text(n["text"])
+    t = cond_text(n["text"] if "text" in n else " ".join(ln["text"] for ln in n["lines"]))
     if n["kind"] == "free":
         return bool(COND.match(t)) or len(t) <= 5
     if n["kind"] == "box":

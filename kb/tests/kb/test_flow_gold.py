@@ -84,5 +84,26 @@ class Labels(unittest.TestCase):
         self.assertTrue(all(e["label"] == "нет" and e["sure"] for e in edges))
 
 
+    def free(self, box, text, kind="free"):
+        return {"box": box, "kind": kind, "lines": [{"box": box, "text": text}]}
+
+    def test_lane_captions(self):
+        nodes = [self.free([200, 100, 284, 130], "ПМК"), self.free([150, 300, 285, 330], "ДИАГНОЗ"),
+                 self.free([120, 600, 283, 630], "РЕПЕРФУЗИЯ"), self.free([150, 450, 284, 470], "Да"),
+                 self.free([600, 300, 800, 330], "Блок справа")]
+        flowchart.lanes(nodes, w=1400)
+        self.assertEqual([n["kind"] for n in nodes], ["caption", "caption", "caption", "free", "free"])
+
+    def test_diamond_piece_attached(self):
+        import numpy as np
+        dark = np.zeros((400, 800), bool)
+        box = {"box": [300, 100, 500, 160], "kind": "box", "lines": [{"box": [320, 120, 480, 150], "text": "Цель:"}]}
+        piece = self.free([310, 155, 490, 180], "ранняя кардиоверсия")
+        far = self.free([310, 260, 490, 285], "Другой блок")             # далеко — не часть
+        nodes = flowchart.attach_pieces([box, piece, far], dark)
+        self.assertEqual(len(nodes), 2)
+        self.assertEqual(nodes[0]["box"], [300, 100, 500, 180])
+
+
 if __name__ == "__main__":
     unittest.main()
