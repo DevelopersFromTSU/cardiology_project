@@ -328,7 +328,7 @@ def iou(a, b):
     return inter / max(1, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
 
 
-def evaluate(paths=None):
+def evaluate(paths=None, verbose=False):
     """Код сейчас против эталона. Узлы сопоставляются по рамке (IoU ≥ 0,5), поэтому номера узлов могут меняться."""
     import flowchart
     tot = {"gold": 0, "code": 0, "hit": 0, "reversed": 0, "label_ok": 0, "label_gold": 0,
@@ -378,7 +378,18 @@ def evaluate(paths=None):
              # конец связи — не узел эталона (подпись «да/нет», строка надписи дорожки, кусок текста узла)
              "wrong_node": sum(1 for k in wrong if str(k[0]).startswith("c") or str(k[1]).startswith("c")),
              "nodes_gold": len(gnodes), "nodes_found": len(set(match.values()))}
+        r["wrong_list"] = [(k, cset[k]) for k in wrong]
+        r["missed"] = [k for k in gset if k not in cset]
+        r["cnodes"] = {n["id"]: n for n in res["nodes"]}
         rows.append(r)
+        if verbose:
+            txt = lambda i: (gnodes[i]["text"] if not str(i).startswith("c")
+                             else "[код] " + r["cnodes"][int(i[1:])]["text"].replace("\n", " "))[:40]
+            print(f"--- {name}")
+            for k, e in r["wrong_list"]:
+                print(f"  лишняя  {k[0]:>5} -> {k[1]:<5} {'' if e['sure'] else '(помечена) '}{txt(k[0])} -> {txt(k[1])}")
+            for k in r["missed"]:
+                print(f"  нет     {k[0]:>5} -> {k[1]:<5} {txt(k[0])} -> {txt(k[1])}")
         for k in tot:
             tot[k] += r[k]
     f = lambda a, b: a / b if b else 0.0
@@ -406,4 +417,5 @@ if __name__ == "__main__":
     elif cmd == "overlay":
         overlay()
     else:
-        evaluate(sys.argv[2:] or None)
+        names = [a for a in sys.argv[2:] if not a.startswith("-")]
+        evaluate(names or None, verbose="-v" in sys.argv)

@@ -9,6 +9,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/figures"))
 import flow_gold  # noqa: E402
 
+try:
+    import flowchart  # noqa: E402
+except ImportError:
+    flowchart = None
+
 
 class Gold(unittest.TestCase):
     def test_read_gold(self):
@@ -47,6 +52,36 @@ class Gold(unittest.TestCase):
     def test_inside_part(self):
         self.assertAlmostEqual(flow_gold.inside_part([0, 0, 10, 10], [0, 0, 100, 100]), 1.0)
         self.assertAlmostEqual(flow_gold.inside_part([0, 0, 10, 10], [5, 0, 100, 100]), 0.5)
+
+
+
+@unittest.skipIf(flowchart is None, "нет OpenCV")
+class Labels(unittest.TestCase):
+    """Подписи «да/нет» на линиях: кружок с «да» — не узел; в «нет» сходятся несколько линий."""
+
+    def node(self, i, box, text, kind="box"):
+        return {"id": i, "box": box, "text": text, "kind": kind}
+
+    def test_circle_is_label(self):
+        nodes = [self.node(1, [100, 0, 400, 60], "Риск анестезии"), self.node(2, [230, 100, 270, 140], "да"),
+                 self.node(3, [100, 200, 400, 260], "Прокаинамид")]
+        edges = [{"src": 1, "dst": 2, "label": "", "sure": False}, {"src": 2, "dst": 3, "label": "", "sure": False}]
+        nodes, edges = flowchart.through_labels(nodes, edges)
+        self.assertEqual([(e["src"], e["dst"], e["label"]) for e in edges], [(1, 3, "да")])
+        self.assertEqual(nodes[1]["kind"], "label")
+
+    def test_big_box_is_not_label(self):
+        self.assertFalse(flowchart.is_label(self.node(1, [0, 0, 400, 60], "Да")))
+        self.assertTrue(flowchart.is_label(self.node(1, [0, 0, 40, 30], "HET")))    # латиница у OCR
+
+    def test_many_lines_into_one_label(self):
+        nodes = [self.node(1, [0, 0, 200, 60], "Первичные"), self.node(2, [300, 0, 500, 60], "Промежуточные"),
+                 self.node(3, [100, 200, 140, 230], "нет", "free"), self.node(4, [0, 300, 200, 360], "Продолжить СЛР")]
+        edges = [{"src": 1, "dst": 3, "label": "", "sure": True}, {"src": 2, "dst": 3, "label": "", "sure": True},
+                 {"src": 3, "dst": 4, "label": "", "sure": True}]
+        nodes, edges = flowchart.through_labels(nodes, edges)
+        self.assertEqual(sorted((e["src"], e["dst"]) for e in edges), [(1, 4), (2, 4)])
+        self.assertTrue(all(e["label"] == "нет" and e["sure"] for e in edges))
 
 
 if __name__ == "__main__":

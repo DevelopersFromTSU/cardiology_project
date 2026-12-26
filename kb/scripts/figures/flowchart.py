@@ -30,7 +30,9 @@ CROWD = 8           # линия-шина касается не больше с�
 TOUCH_FREE = 22     # у надписи без рамки линия обычно останавливается дальше
 TOUCH = 12          # линия касается узла, если подходит к рамке ближе, пикселей
 BAND = 18           # полоса у рамки, где ищется наконечник
-HEAD = 2.0          # наконечник шире линии во столько раз (и не уже 6 пикселей)
+HEAD = 2.0
+WIDEST = 60         # наконечник не шире, пикселей
+DEBUG = False          # наконечник шире линии во столько раз (и не уже 6 пикселей)
 
 
 def inside(b, x, y, pad=0):
@@ -105,7 +107,8 @@ def head_width(xs, ys, b, BAND=BAND):
         prof = []                                   # ширина по мере удаления от рамки
         for v in sorted(np.unique(o), key=lambda v: v * sign):
             row = a[o == v]
-            prof.append(len(row) if len(row) == row.max() - row.min() + 1 else 0)   # сплошной отрезок, не две линии
+            w_ = len(row) if len(row) == row.max() - row.min() + 1 else 0          # сплошной отрезок, не две линии
+            prof.append(w_ if w_ <= WIDEST else 0)  # длиннее — линия идёт вдоль бока рамки (из угла ромба вниз)
         if not prof:
             continue
         k = int(np.argmax(prof))
@@ -233,7 +236,7 @@ def parse(img):
     rgb = whiten(np.array(im))
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     sat = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)[:, :, 1]
-    lines = [ln for ln in ocr.lines(im) if ln["text"]]
+    lines = [ln for ln in ocr.lines(im, cls=False) if ln["text"]]   # без поворота строк: иначе строка в тонкой рамке теряется
     nodes = []
     used = set()
     for b in shapes(gray, sat, lines):
@@ -296,7 +299,8 @@ def parse(img):
             near = (xs >= x0 - r) & (xs <= x1 + r) & (ys >= y0 - r) & (ys <= y1 + r)
             if near.any():
                 touch.append((n, head_width(xs, ys, n["outer"])))
-        if len(touch) < 2:                           # конец линии с зазором до рамки
+        if sum(1 for t, _ in touch if not is_label(t)) < 2:   # конец линии с зазором до рамки (подписи «да», «<10'»
+                                                                # у линии — не концы)
             vert = bh >= bw
             for n in nodes:
                 if any(n is t for t, _ in touch):
@@ -314,20 +318,30 @@ def parse(img):
                     touch.append((n, head_width(xs, ys, n["outer"], FAR)))
         if len(touch) > CROWD:                       # касается чуть ли не всего рисунка: фон или рамка всего рисунка
             continue
-        boxes_t = [(n, c) for n, c in touch if n["kind"] == "box"]
-        short = [(n, c) for n, c in touch if n["kind"] != "box"]
+        boxes_t = [(n, c) for n, c in touch if n["kind"] == "box" and not is_label(n)]
+        short = [(n, c) for n, c in touch if n["kind"] != "box" or is_label(n)]
+        real_free = [(n, c) for n, c in short if not is_label(n)]
+        if len(boxes_t) + len(real_free) >= 2 and len(boxes_t) < 2:   # линия между надписями без рамок, а подписи
+            boxes_t, short = boxes_t + real_free, [(n, c) for n, c in short if is_label(n)]   # «да/нет» у неё — подписи
         if len(boxes_t) >= 2:                        # линия между рамками: надписи у неё — подписи
             labels = [n for n, _ in short]
         else:                                        # линия от рамки к надписи (текст в ромбе, плашка без рамки) — надпись узел
             boxes_t, labels = boxes_t + short, []
             if len(boxes_t) < 2:
                 continue
+        if DEBUG:
+            print("линия", (x, y, bw, bh), [(n["id"], n["text"][:15].replace("\n", " "), c, n["outer"]) for n, c in boxes_t])
         lo = min(c for _, c in boxes_t)
         heads = [n for n, c in boxes_t if c >= max(6, HEAD * max(lo, 2))]
         sure = bool(heads) and len(heads) < len(boxes_t)
         if not sure:                                 # наконечник не виден: вдоль линии — слева направо или сверху вниз
             axis = 0 if bw > bh else 1
             order = sorted(boxes_t, key=lambda t: (center(t[0]["box"])[axis], center(t[0]["box"])[1 - axis]))
+            top = min(boxes_t, key=lambda t: t[0]["box"][1])[0]
+            tx0, _, tx1, ty1 = top["outer"]
+            below = ((ys > ty1) & (ys <= ty1 + BAND) & (xs >= tx0) & (xs <= tx1)).any()   # линия выходит из низа блока
+            if len(boxes_t) >= 3 and below and all(top["box"][3] <= n["box"][1] + 5 for n, _ in boxes_t if n is not top):
+                order = [(top, 0)] + [t for t in order if t[0] is not top]   # шина дерева: начало — блок над всеми
             heads = [n for n, _ in order[1:]]
         tails = [n for n, _ in boxes_t if n not in heads]
         label = " ".join(n["text"].replace("\n", " ") for n in labels)
@@ -345,36 +359,92 @@ def parse(img):
 
 
 COND = re.compile(r"^(да|нет|при |если|в течение|через|после|до |≥|≤|<|>|\d)", re.I)
+WORD = re.compile(r"^(да|нет)\W*$", re.I)
+LATIN = str.maketrans("AaBEeHKMOoPpCcTXxy", "АаВЕеНКМОоРрСсТХху")   # «HET» у OCR — латиница
+
+
+def cond_text(t):
+    return " ".join(t.split()).translate(LATIN)
+
+
+def is_label(n):
+    """Надпись-условие, которая может быть подписью связи: свободная (похожа на условие или совсем короткая) или
+    маленькая рамка (кружок, квадратик) с одним «да»/«нет» — такую рамку OpenCV принимает за узел."""
+    t = cond_text(n["text"])
+    if n["kind"] == "free":
+        return bool(COND.match(t)) or len(t) <= 5
+    if n["kind"] == "box":
+        b = n["box"]
+        return bool(WORD.match(t)) and b[2] - b[0] < 160 and b[3] - b[1] < 90
+    return False
+
+
+def entry(n, around, by):
+    """Вход в надпись-условие без наконечников: из трёх и больше соседей — тот, что один по другую сторону надписи
+    (ветвление «Да …» вправо к двум блокам, вход слева); из двух — левее при горизонтальной линии, выше при вертикальной."""
+    c = center(n["box"])
+    pos = {i: center(by[i]["box"]) for i in around}
+    if len(around) >= 3:
+        for ax in (0, 1):
+            side = {i: pos[i][ax] < c[ax] for i in around}
+            lone = [i for i in around if list(side.values()).count(side[i]) == 1]
+            if len(lone) == 1:
+                return lone, [i for i in around if i != lone[0]]
+    xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
+    ax = 0 if max(xs) - min(xs) > max(ys) - min(ys) else 1
+    order = sorted(around, key=lambda i: (pos[i][ax], pos[i][1 - ax]))
+    return order[:1], order[1:]
 
 
 def through_labels(nodes, edges):
-    """Надпись-условие на линии режет её надвое: a — «Нет» — b. Такая надпись (свободная, похожа на условие или совсем
-    короткая) становится подписью связи a -> b. Направление: куда от надписи виден наконечник — выход, остальные — вход;
-    если наконечников нет — сверху вниз, слева направо."""
+    """Надпись-условие на линии режет её надвое: a — «Нет» — b. Такая надпись (is_label) становится подписью связи
+    a -> b. Направление: куда от надписи виден наконечник — выход, остальные — вход; если наконечников нет — сверху вниз,
+    слева направо. В надпись могут сходиться несколько линий (у каждой «нет» один исход) — тогда входов несколько,
+    а выход один. Надпись за надписью («нет» — «нет») снимается за второй проход."""
     by = {n["id"]: n for n in nodes}
-    for n in nodes:
-        if n["kind"] != "free" or not (COND.match(n["text"]) or len(n["text"]) <= 5):
-            continue
-        mine = [e for e in edges if n["id"] in (e["src"], e["dst"])]
-        other = lambda e: e["dst"] if e["src"] == n["id"] else e["src"]
-        outs = [other(e) for e in mine if e["src"] == n["id"] and e["sure"]]
-        ins = [other(e) for e in mine if e["dst"] == n["id"] and e["sure"]]
-        rest = [other(e) for e in mine if not e["sure"]]
-        if not outs:
-            if len(rest) + len(ins) < 2:
+    for _ in range(3):
+        changed = False
+        for n in nodes:
+            if n["kind"] == "label" or not is_label(n):
                 continue
-            if not ins:                              # ни одного наконечника: выше-левее — вход, остальные — выход
-                rest.sort(key=lambda i: (center(by[i]["box"])[1], center(by[i]["box"])[0]))
-                ins, rest = rest[:1], rest[1:]
-            outs, rest = rest, []
-        ins = ins + rest
-        if len(ins) != 1:
-            continue
-        sure = all(e["sure"] for e in mine)
-        for o in outs:
-            edges.append({"src": ins[0], "dst": o, "label": n["text"].replace("\n", " "), "sure": sure})
-        edges[:] = [e for e in edges if all(e is not m for m in mine)]
-        n["kind"] = "label"
+            mine = [e for e in edges if n["id"] in (e["src"], e["dst"])]
+            other = lambda e: e["dst"] if e["src"] == n["id"] else e["src"]
+            outs = [other(e) for e in mine if e["src"] == n["id"] and e["sure"]]
+            ins = [other(e) for e in mine if e["dst"] == n["id"] and e["sure"]]
+            rest = [other(e) for e in mine if not e["sure"]]
+            forced = False
+            if outs and not ins and len(outs) + len(rest) >= 2:    # наконечники у всех соседей: что-то видно неверно,
+                rest, outs, forced = outs + rest, [], True          # вход — по расположению, связь «проверить»
+            if not outs:
+                if len(rest) + len(ins) < 2:
+                    continue
+                if not ins and forced:                   # наконечники у всех: вход по расположению
+                    ins, rest = entry(n, list(dict.fromkeys(rest)), by)
+                elif not ins:                            # ни одного наконечника: один сосед слева, а остальные справа
+                    around = list(dict.fromkeys(rest))   # (ветвление вправо) — вход; иначе выше-левее
+                    c = center(n["box"])
+                    left = [i for i in around if by[i]["box"][2] < c[0]]
+                    if len(around) >= 3 and len(left) == 1 and all(by[i]["box"][0] > c[0] for i in around if i != left[0]):
+                        ins, rest = left, [i for i in around if i != left[0]]
+                    else:
+                        around.sort(key=lambda i: (center(by[i]["box"])[1], center(by[i]["box"])[0]))
+                        ins, rest = around[:1], around[1:]
+                outs, rest = rest, []
+            ins = list(dict.fromkeys(ins + rest))
+            outs = [o for o in dict.fromkeys(outs) if o not in ins]
+            if not ins or not outs or (len(ins) > 1 and len(outs) > 1):
+                continue
+            sure = all(e["sure"] for e in mine) and not forced
+            lab = cond_text(n["text"])
+            for i in ins:
+                for o in outs:
+                    if i != o:
+                        edges.append({"src": i, "dst": o, "label": lab, "sure": sure})
+            edges[:] = [e for e in edges if all(e is not m for m in mine)]
+            n["kind"] = "label"
+            changed = True
+        if not changed:
+            break
     return nodes, edges
 
 
@@ -390,7 +460,8 @@ def stray_labels(nodes, edges, near=70):
     by = {n["id"]: n for n in nodes}
     used = {i for e in edges for i in (e["src"], e["dst"])}
     for n in nodes:
-        if n["kind"] != "free" or n["id"] in used or not COND.match(n["text"]) or len(n["text"]) > 25:
+        if n["id"] in used or not ((n["kind"] == "free" and COND.match(cond_text(n["text"])) and len(n["text"]) <= 25)
+                                   or (n["kind"] == "box" and is_label(n))):
             continue
         c = center(n["box"])
         best = None
@@ -398,10 +469,17 @@ def stray_labels(nodes, edges, near=70):
             if e["label"]:
                 continue
             A, B = by[e["src"]]["box"], by[e["dst"]]["box"]
-            if B[1] > A[3]:                          # стрелка вниз: подпись между низом начала и верхом конца
+            bx = (B[0] + B[2]) / 2
+            if B[1] > A[3] and A[1] <= c[1] <= A[3] and (c[0] < A[0] or c[0] > A[2]) and \
+                    min(abs(c[0] - A[0]), abs(c[0] - A[2])) < abs(bx - (A[0] + A[2]) / 2):
+                # линия «Г»: из угла ромба вбок, потом вниз к концу; подпись сбоку от ромба
+                cy = (A[1] + A[3]) / 2
+                d = min(seg_dist(c, (A[0] if bx < A[0] else A[2], cy), (bx, cy)), seg_dist(c, (bx, cy), (bx, B[1])))
+                d -= (n["box"][2] - n["box"][0]) / 2         # от края надписи, а не от её середины
+            elif B[1] > A[3]:                        # стрелка вниз: подпись между низом начала и верхом конца
                 if not (A[3] - 15 <= c[1] <= B[1] + 15):
                     continue
-                d = seg_dist(c, ((A[0] + A[2]) / 2, A[3]), ((B[0] + B[2]) / 2, B[1]))
+                d = seg_dist(c, ((A[0] + A[2]) / 2, A[3]), (bx, B[1]))
             elif B[0] > A[2] or A[0] > B[2]:         # стрелка вбок: подпись между боками
                 lo, hi = (A[2], B[0]) if B[0] > A[2] else (B[2], A[0])
                 if not (lo - 15 <= c[0] <= hi + 15):
@@ -412,7 +490,7 @@ def stray_labels(nodes, edges, near=70):
             if d < near and (best is None or d < best[0]):
                 best = (d, e)
         if best:
-            best[1]["label"] = n["text"].replace("\n", " ")
+            best[1]["label"] = cond_text(n["text"])
             n["kind"] = "label"
     for n in nodes:                                  # надписи, ставшие подписями связей при поиске линий
         if n["kind"] == "free" and n["id"] not in used and any(e["label"] and n["text"].replace("\n", " ") in e["label"] for e in edges):
