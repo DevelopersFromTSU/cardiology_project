@@ -106,17 +106,32 @@ def encode(texts, bs=16):
         return out
 
 
-def rerank(query, texts, bs=8):
+def rerank(query, texts, bs=8, wait=False):
+    """wait — запрос черновика или чата: если видеокарта занята, считаем на процессоре (дольше), а не отказываем."""
     import torch
-    need_gpu("поиск с реранкером")
+    if not wait:
+        need_gpu("поиск с реранкером")
     with GPU, torch.no_grad():
         tok, model, dev = _load("rer")
-        sc = []
-        for i in range(0, len(texts), bs):
-            part = texts[i:i + bs]
-            b = tok([query] * len(part), part, padding=True, truncation=True, max_length=MAXLEN, return_tensors="pt").to(dev)
-            sc += model(**b).logits.view(-1).float().cpu().tolist()
-        return np.array(sc)
+        out = np.zeros(len(texts))
+        order = sorted(range(len(texts)), key=lambda i: len(texts[i]))      # близкие по длине вместе: меньше пустого дополнения
+        for i in range(0, len(order), bs):
+            idx = order[i:i + bs]
+            b = tok([query] * len(idx), [texts[j] for j in idx], padding=True, truncation=True, max_length=MAXLEN, return_tensors="pt").to(dev)
+            out[idx] = model(**b).logits.view(-1).float().cpu().numpy()
+        return out
+
+
+_q = {}
+
+
+def query_vec(q):
+    """Вектор вопроса — только в памяти: в запросах бывают слова пациента, на диск их не пишем."""
+    if q not in _q:
+        if len(_q) > 2000:
+            _q.clear()
+        _q[q] = encode([q])[0]
+    return _q[q]
 
 
 class Cache:

@@ -343,9 +343,11 @@ def apply_active() -> None:
         if not p:
             return  # в интерфейсе ничего не выбрано — работает прежняя схема из .env
         env = env_for(p, model)
-        for k in MANAGED_ENV:
-            os.environ.pop(k, None)
-        os.environ.update(env)
+        # уже выставлено — не трогаем: иначе вызов в соседнем потоке на миг увидит модель из .env вместо выбранной
+        if any(os.environ.get(k) != env.get(k) for k in {*MANAGED_ENV, *env}):
+            for k in MANAGED_ENV:
+                os.environ.pop(k, None)
+            os.environ.update(env)
         sig = json.dumps(env, sort_keys=True)
         if sig != _applied_sig:
             _reset_clients()

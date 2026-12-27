@@ -1,10 +1,12 @@
 """Вызовы LLM через pipeline/pipeline3_retrieve/llm_client.py (YandexGPT или Qwen — по LLM_PROVIDER)
 + заглушка для разработки."""
 import contextlib
+import contextvars
 import json
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import providers
 from .config import FAKE_LLM
@@ -122,6 +124,29 @@ def generate(prompt: str, system: str, temperature: float = 0.2) -> dict:
     except Exception:
         pass
     return out
+
+
+def together(name: str, jobs: list, workers: int = 4) -> list[tuple]:
+    """Несколько вызовов модели одновременно → [(результат, ошибка)] в том же порядке.
+    Записи вызовов и строки журнала попадают туда же, куда у вызвавшего потока."""
+    if FAKE_LLM:
+        mine = getattr(_tls, "buf", None)
+    else:
+        mine = getattr(_llm()._tls, "buf", None)
+
+    def one(job):
+        calls: list[dict] = []
+        try:
+            with capture() as calls, step(name):
+                return job(), None
+        except Exception as e:
+            return None, e
+        finally:
+            if mine is not None:
+                mine.extend(calls)
+
+    with ThreadPoolExecutor(workers) as ex:
+        return [f.result() for f in [ex.submit(contextvars.copy_context().run, one, j) for j in jobs]]
 
 
 def stream(prompt: str, system: str, temperature: float = 0.2):

@@ -41,21 +41,19 @@ py -3.13 -m venv .venv
 **Модели поиска** (один раз; лежат в общей папке Hugging Face, а не в окружении), затем настройки и ключ. На Windows — `.venv\Scripts\hf`:
 
 ```bash
-.venv/bin/hf download deepvk/USER-bge-m3           # база знаний, 1,4 ГБ
-.venv/bin/hf download BAAI/bge-reranker-v2-m3      # база знаний и сайт, 2,2 ГБ
-.venv/bin/hf download BAAI/bge-m3                  # черновики и чат на сайте, 4,4 ГБ
+.venv/bin/hf download deepvk/USER-bge-m3           # 1,4 ГБ
+.venv/bin/hf download BAAI/bge-reranker-v2-m3      # 2,2 ГБ
 cp kb/.env.kb.example kb/.env.kb            # если модели лежат не в папке по умолчанию — впишите HF_HOME
 cp kb/.env.gemini.example kb/.env.gemini    # впишите свой ключ; без него работают просмотр, правка и поиск
 ```
 
-**Базы в Qdrant** (Qdrant должен быть запущен). Их две:
+**База в Qdrant** (Qdrant должен быть запущен). Одна на весь проект, собирается из файлов репозитория:
 
 ```bash
-.venv/bin/python kb/scripts/report/load_qdrant.py              # rko_guidelines: раздел «База знаний»
-.venv/bin/python -m pipeline.kb_snapshot import <файл.snapshot>   # medical_docs: в ней пока ищут черновики; файл передаётся лично
+.venv/bin/python kb/scripts/report/load_qdrant.py      # на Windows .venv\Scripts\python
 ```
 
-На Windows — `.venv\Scripts\python`.
+Прежняя база `medical_docs` и модель `BAAI/bge-m3` (4,4 ГБ) нужны, только если вы хотите вернуться к старому поиску: ARCHITECTURE.md, раздел 4.
 
 ## 2. Запуск
 
@@ -70,7 +68,7 @@ cp kb/.env.gemini.example kb/.env.gemini    # впишите свой ключ; 
 
 Сайт: http://localhost:5173, анкета пациента: http://localhost:5173/survey, база знаний: http://localhost:5173/kb/books.
 
-На видеокарте с 4 ГБ помещаются модели либо сайта, либо базы знаний. Через 3 минуты простоя они освобождают память (`MODELS_IDLE_SEC`), и следующий запрос первые 20–40 секунд загружает их снова. Если память занята, поиск идёт на процессоре: работает, но от полминуты до полутора минут на запрос.
+Черновикам, чату и разделу «База знаний» нужен сервис базы знаний: на Windows его запускает `start.ps1`, на Ubuntu — `bash kb/kb.sh`. На видеокарте с 4 ГБ модели поиска после 3 минут простоя освобождают память (`MODELS_IDLE_SEC`), и следующий запрос первые 20–40 секунд загружает их снова. Без видеокарты поиск работает, но от полминуты до полутора минут на запрос.
 
 На Ubuntu раздел «База знаний» ещё не проверяли. Если что-то не запускается — это, скорее всего, ошибка проекта, а не ваша.
 

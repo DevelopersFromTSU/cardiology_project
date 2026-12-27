@@ -1,9 +1,10 @@
-"""Поиск по клиническим рекомендациям: обёртка над pipeline/pipeline3_retrieve/retriever.py."""
+"""Поиск по клиническим рекомендациям для черновика и чата: новая база по разделам (kb_search.py)
+или прежняя (pipeline/pipeline3_retrieve/retriever.py) — по настройке RAG_SEARCH."""
 import re
 import time
 
-from . import providers, sessionlog
-from .config import FAKE_RAG
+from . import kb_search, providers, sessionlog
+from .config import CHUNKS_X, DRAFT_CHAPTERS, FAKE_RAG, RAG_SEARCH
 
 
 def _retriever():
@@ -16,23 +17,41 @@ def _retriever():
 def rewrite_query(facts: str) -> str:
     if FAKE_RAG:
         return " ".join(facts.split()[:25])
-    retriever = _retriever()
-    providers.apply_active()  # импорт retriever мог перетереть переменные окружения значениями из .env
-    return retriever.rewrite_patient_query(facts)
+    from pipeline.pipeline3_retrieve.query_rewriter import rewrite_patient_query  # noqa: WPS433
+
+    if RAG_SEARCH == "old":
+        _retriever()  # при импорте перетирает переменные окружения значениями из .env, поэтому он раньше apply_active
+    providers.apply_active()
+    return rewrite_patient_query(facts)
 
 
-def _raw(query: str, top_k: int, expand: int = 3) -> list[dict]:
+def _raw(query: str, top_k: int, expand: int = 3, chapters: bool | None = None) -> list[dict]:
     if FAKE_RAG:
         return _fake_hits(query, top_k)
+    if RAG_SEARCH != "old":
+        return kb_search.find([(query, top_k)], chapters)[0]
     return _retriever().hybrid_search(search_query=query, top_k=top_k, expand_top_neighbors=expand)
 
 
-_SCORE_TABLE = re.compile(r"Шкала SCORE|Условия: \[(Мужчины|Женщины|Легенда риска)")
+_SCORE_TABLE = re.compile(r"Шкала SCORE|Условия: \[(Мужчины|Женщины|Легенда риска)|^(?:Рисунок|Таблица) \w+: SCORE", re.M)
 
 
 def _norm_text(t: str) -> str:
     t = re.sub(r"Трактат:[^\n]*", "", t)
+    if RAG_SEARCH != "old":
+        t = t.split("\n\n", 1)[-1]  # без пути раздела: у соседних фрагментов он одинаковый
     return re.sub(r"\W+", " ", t).lower().strip()[:300]
+
+
+def _spread(hits: list[dict], per_section: int = 2) -> list[dict]:
+    """Вперёд — не больше двух фрагментов из одного раздела, остальные следом. Без этого один подробный раздел
+    занимает всю цель, а соседние (анализы, инструментальные обследования) в черновик не попадают."""
+    first, rest, count = [], [], {}
+    for h in hits:
+        k = (h["book"], h["section"])
+        count[k] = count.get(k, 0) + 1
+        (first if count[k] <= per_section else rest).append(h)
+    return first + rest
 
 
 def search_intents(intents, per_intent_extra: int = 3) -> list[dict]:
@@ -43,11 +62,15 @@ def search_intents(intents, per_intent_extra: int = 3) -> list[dict]:
     chunks: list[dict] = []
     seen_ids, seen_text = set(), set()
     n = len(intents)
+    new = None
+    if RAG_SEARCH != "old" and not FAKE_RAG:  # новая база: все цели одним обращением, разделы для них выбираются параллельно
+        new = [_spread(h) for h in kb_search.find([(f"{it.label}. {it.query}", 40) for it in intents], DRAFT_CHAPTERS)]
     for i, it in enumerate(intents, 1):
-        taken = 0
+        taken, quota = 0, it.quota * CHUNKS_X
         t = time.perf_counter()
-        sessionlog.step("  [%d/%d] %s…", i, n, it.label)
-        for h in _raw(it.query, it.quota + per_intent_extra, expand=1):
+        if new is None:
+            sessionlog.step("  [%d/%d] %s…", i, n, it.label)
+        for h in new[i - 1] if new is not None else _raw(it.query, quota + per_intent_extra, expand=1):
             text = h.get("text", "")
             if _SCORE_TABLE.search(text):
                 continue
@@ -59,9 +82,10 @@ def search_intents(intents, per_intent_extra: int = 3) -> list[dict]:
             seen_text.add(key)
             chunks.append(_chunk(h, len(chunks) + 1, it))
             taken += 1
-            if taken >= it.quota:
+            if taken >= quota:
                 break
-        sessionlog.step("  [%d/%d] %s: %d фрагм., %.1f с", i, n, it.label, taken, time.perf_counter() - t)
+        took = f", {time.perf_counter() - t:.1f} с" if new is None else ""
+        sessionlog.step("  [%d/%d] %s: %d фрагм.%s", i, n, it.label, taken, took)
     return chunks
 
 
@@ -85,21 +109,23 @@ def _chunk(h: dict, rank: int, intent=None) -> dict:
         "chunkId": str(h.get("chunk_id") or f"{book}:{h.get('page')}:{rank}"),
         "documentTitle": book,
         "page": str(h.get("page", "—")),
-        "clause": section_of(h.get("text", "")),
+        "clause": h["section"] if "section" in h else section_of(h.get("text", "")),
         "score": float(h.get("score", 0.0)),
         "rank": rank,
         "text": h.get("text", ""),
         "cited": False,
     }
+    if h.get("needs_review"):
+        c["needsReview"] = True  # текст распознан неуверенно и ещё не сверен с книгой
     if intent is not None:
         c["intent"] = intent.key
         c["intentLabel"] = intent.label
     return c
 
 
-def search(query: str, top_k: int) -> list[dict]:
+def search(query: str, top_k: int, chapters: bool | None = None) -> list[dict]:
     """Возвращает ChunkRef[] (camelCase, как ждёт фронтенд), rank с 1, cited=False."""
-    raw = _raw(query, top_k)
+    raw = _raw(query, top_k, chapters=chapters)
     chunks = []
     for i, h in enumerate(raw, start=1):
         chunks.append(_chunk(h, i))

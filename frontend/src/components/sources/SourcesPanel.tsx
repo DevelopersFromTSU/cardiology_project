@@ -94,14 +94,14 @@ export function SourcesPanel({ session }: { session: Session }) {
               >
                 <td className="p-2 tabular-nums">{c.rank}</td>
                 <td className="p-2">{c.documentTitle}</td>
-                <td className="p-2 whitespace-nowrap">
+                <td className="p-2">
                   {c.page}
                   {c.clause && (
-                    <>
-                      <br />
+                    <span className="line-clamp-3" title={c.clause}>
                       {ru.common.clause} {c.clause}
-                    </>
+                    </span>
                   )}
+                  {c.needsReview && <span className="block text-warn">{ru.common.needsReview}</span>}
                 </td>
                 {researcher && <td className="p-2 text-right tabular-nums">{formatScore(c.score)}</td>}
                 {researcher && (

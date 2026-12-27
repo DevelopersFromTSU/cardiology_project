@@ -121,11 +121,13 @@ ensure_qdrant() {
     for _ in $(seq 1 60); do curl -sf "$url/collections" >/dev/null 2>&1 && break; sleep 1; done
     curl -sf "$url/collections" >/dev/null 2>&1 || die "Qdrant не ответил за 60 с: $COMPOSE -f pipeline/docker-compose.yml logs"
   fi
-  local col
-  col="$(grep -E '^COLLECTION_NAME=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"'\r ')"
-  col="${col:-medical_docs}"
+  local col=rko_guidelines
+  if [ "${RAG_SEARCH:-}" = old ] || grep -qE '^RAG_SEARCH=["'"'"']?old' .env 2>/dev/null; then  # прежний поиск
+    col="$(grep -E '^COLLECTION_NAME=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"'"'"'\r ')"
+    col="${col:-medical_docs}"
+  fi
   if curl -sf "$url/collections/$col" >/dev/null 2>&1; then say "Qdrant готов, коллекция «$col» на месте"
-  else warn "Qdrant работает, но коллекции «$col» нет — поиск вернёт ошибку (проверьте COLLECTION_NAME в .env и qdrant_data/)"; fi
+  else warn "Qdrant работает, но коллекции «$col» нет — поиск вернёт ошибку. Как загрузить базу — docs/TEAM.md, раздел 1"; fi
 }
 
 # --- Прогон одной анкеты + отчёт -------------------------------------------------------------------

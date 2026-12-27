@@ -22,6 +22,7 @@ RUNS = ROOT / "eval" / "runs"
 STEP_NAMES = {
     "facts": "1. Извлечение фактов из анкеты",
     "rewrite": "2. Переписывание поискового запроса",
+    "sections": "2а. Выбор разделов",
     "draft": "3. Черновик",
     "draft_retry": "3а. Черновик, повтор (ответ был не JSON)",
 }
@@ -66,6 +67,8 @@ def main() -> None:
     p.add_argument("--only", nargs="+", metavar="АНКЕТА", help="только эти анкеты, например: anketa_01")
     p.add_argument("--limit", type=int, help="взять только первые N анкет")
     p.add_argument("--allow-cloud", action="store_true", help="разрешить облачную модель (по умолчанию только local)")
+    p.add_argument("--search", choices=["chapters", "vectors", "old"],
+                   help="поиск: новая база с выбором разделов моделью, новая база без выбора, прежняя база (по умолчанию из .env)")
     p.add_argument("--query-mode", choices=["intents", "llm"],
                    help="поиск: intents — запросы с целями по правилам (по умолчанию), llm — один запрос от модели")
     args = p.parse_args()
@@ -78,13 +81,17 @@ def main() -> None:
         os.environ["RAG_QUERY_MODE"] = "llm"
     elif args.query_mode:
         os.environ["RAG_QUERY_MODE"] = args.query_mode
+    if args.search or args.collection:  # своя коллекция бывает только у прежнего поиска
+        os.environ["RAG_SEARCH"] = args.search or "old"
     from backend import config, drafting, llm, providers, rag
     from backend.prompts import FACTS_PROMPT
 
     # retriever при импорте перезаписывает переменные окружения значениями из .env,
     # поэтому импортируем его ДО проверки провайдера и до первого вызова модели.
     collection = "fake"
-    if not config.FAKE_RAG:
+    if not config.FAKE_RAG and config.RAG_SEARCH != "old":
+        collection = f"rko_guidelines ({config.RAG_SEARCH})"
+    elif not config.FAKE_RAG:
         retriever = rag._retriever()
         if args.collection:
             retriever.COLLECTION_NAME = args.collection

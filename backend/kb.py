@@ -1,9 +1,7 @@
-"""База знаний на сайте: запросы /api/kb/* передаются сервису конвейера (FineTuningV2, scripts/kb/server.py).
+"""База знаний на сайте: запросы /api/kb/* передаются сервису базы знаний (kb/scripts/kb/server.py).
 
 Разметка, векторы и обучение живут рядом с конвейером и его библиотеками, поэтому бэкенду сайта новые зависимости не нужны.
 Адрес сервиса — KB_URL в .env (по умолчанию http://127.0.0.1:8010)."""
-import os
-
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -11,9 +9,9 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
 from . import intents, storage
+from .config import KB_URL
 
 router = APIRouter()
-KB_URL = (os.getenv("KB_URL") or "http://127.0.0.1:8010").rstrip("/")
 # правка пересобирает книгу, чтение картинки ждёт модель — ответ может идти минуты; соединение проверяется быстро
 _client = httpx.AsyncClient(base_url=KB_URL, timeout=httpx.Timeout(900, connect=3), trust_env=False)
 _PASS = ("content-type", "content-length", "cache-control", "etag", "last-modified")
@@ -50,7 +48,7 @@ async def proxy(path: str, request: Request):
     try:
         res = await _client.send(_client.build_request(request.method, "/" + path, params=request.query_params, headers=headers, content=body), stream=True)
     except (httpx.ConnectError, httpx.ConnectTimeout):
-        raise HTTPException(503, "Сервис базы знаний не запущен. Запустите kb.ps1 (Windows) или kb.sh (Ubuntu) в папке конвейера FineTuningV2.") from None
+        raise HTTPException(503, "Сервис базы знаний не запущен. Запустите start.ps1 (Windows) или bash kb/kb.sh (Ubuntu) в папке проекта.") from None
     except httpx.HTTPError as e:
         raise HTTPException(502, f"Сервис базы знаний не ответил: {type(e).__name__}") from None
     return StreamingResponse(res.aiter_raw(), res.status_code, {k: v for k, v in res.headers.items() if k in _PASS}, background=BackgroundTask(res.aclose))

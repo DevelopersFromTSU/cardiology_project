@@ -63,7 +63,7 @@ bash kb/kb.sh        # Ubuntu
 Первый запуск на новой машине — [kb/README.md](kb/README.md). Если сервис на другой машине или порту — задайте `KB_URL` в `.env`.
 Авторизации нет: стенд и сервис открывайте только в своей сети.
 
-> Раздел «База знаний» показывает новую коллекцию `rko_guidelines`. Черновики стенда пока ищут в прежней `medical_docs`.
+> Черновики и чат ищут в этой же базе (`rko_guidelines`), поэтому сервис нужен и им. Как устроен поиск и как вернуть прежний — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), раздел 4.
 
 ## Метрики качества
 
@@ -84,7 +84,7 @@ python -m eval.blind sum опрос ответы.json
 
 Новая база `rko_guidelines` хранится в git файлами (`kb/work/pipeline`), векторы считаются при загрузке: см. [kb/README.md](kb/README.md).
 
-Прежняя база `medical_docs` (10 КР, 2 995 фрагментов), в которой пока ищут черновики, в git не хранится. Её передают одним файлом-снимком Qdrant:
+Прежняя база `medical_docs` (10 КР, 2 995 фрагментов) нужна только для старого поиска (`RAG_SEARCH=old`), в git её нет. Её передают одним файлом-снимком Qdrant:
 
 ```bash
 python -m pipeline.kb_snapshot export            # -> kb_snapshots/medical_docs_<дата>.snapshot + .json

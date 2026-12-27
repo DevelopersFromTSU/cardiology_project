@@ -327,6 +327,32 @@ def do_search(q: str, variant: str = "dense_rerank", top: int = 10, book: str | 
     return {"items": [search.view(c, s) for c, s in got], "sections": nodes}
 
 
+class Near(BaseModel):
+    queries: list[str]
+    n: int = 60
+
+
+@app.post("/sections")
+def near_sections(b: Near):
+    """Ближайшие разделы к каждому запросу. Запросы в теле, а не в адресе: в них бывают слова пациента, адреса попадают в журнал."""
+    return {"items": search.near_sections([q.strip()[:1000] for q in b.queries[:20]], max(1, min(b.n, 100)))}
+
+
+class Inside(BaseModel):
+    q: str
+    sections: list[str] = []
+    top: int = 10
+
+
+class InsideMany(BaseModel):
+    items: list[Inside]
+
+
+@app.post("/search/sections")
+def search_in_sections(b: InsideMany):
+    return {"items": [search.in_sections(x.q.strip()[:1000], x.sections[:20], max(1, min(x.top, 60))) for x in b.items[:20]]}
+
+
 @app.get("/metrics")
 def get_metrics():
     return {"variants": search.VARIANTS, "queries": metrics.listing(), "runs": metrics.runs()}

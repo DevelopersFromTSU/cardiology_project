@@ -9,7 +9,7 @@ from pathlib import Path
 from . import calc
 from . import intents as intents_mod
 from . import llm, rag, sessionlog, storage
-from .config import DRAFT_TOP_K, FAKE_LLM
+from .config import DRAFT_CHAPTERS, DRAFT_TOP_K, FAKE_LLM
 from .prompts import DRAFT_PROMPT, DRAFT_SECTIONS, FACTS_PROMPT, format_fragments
 
 
@@ -170,7 +170,7 @@ def facts_problem(f: dict) -> str | None:
         return None
     if f.get("finishReason") in ("length", "error"):
         return f"ответ оборван (finishReason={f['finishReason']})"
-    found = {int(m) for m in re.findall(r"(?m)^\W*(\d)\.\s*[А-ЯЁ]", f.get("text") or "")}
+    found = {int(m) for m in re.findall(r"(?m)^\W*(\d)\.[\s*_]*[А-ЯЁ]", f.get("text") or "")}
     missing = [n for n in range(1, FACTS_SECTIONS + 1) if n not in found]
     if len(missing) > 2:  # пара пропущенных заголовков — ещё нормально, больше — ответ оборван или сломан
         return "нет разделов " + ", ".join(map(str, missing))
@@ -241,7 +241,7 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
         sessionlog.step("Шаг 2/4. Поиск по рекомендациям: запрос пишет модель")
         with llm.step("rewrite"):
             query = rag.rewrite_query(facts["text"])
-        chunks = rag.search(query, DRAFT_TOP_K)
+        chunks = rag.search(query, DRAFT_TOP_K, DRAFT_CHAPTERS)
     retrieval_ms = int((time.perf_counter() - t_r) * 1000)
     sessionlog.step("Поиск завершён: %d фрагментов за %.1f с", len(chunks), retrieval_ms / 1000)
 

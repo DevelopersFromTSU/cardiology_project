@@ -11,11 +11,11 @@ import sys
 from pathlib import Path
 
 from eval.report import row, tokens_total
-from backend.prompts import DRAFT_PROMPT, FACTS_PROMPT
+from backend.prompts import DRAFT_PROMPT, FACTS_PROMPT, SECTIONS_PROMPT
 
 EVAL = Path(__file__).resolve().parent
 RUNS = EVAL / "runs"
-STEPS = [("facts", "Факты из анкеты"), ("rewrite", "Переписывание запроса"),
+STEPS = [("facts", "Факты из анкеты"), ("rewrite", "Переписывание запроса"), ("sections", "Выбор разделов"),
          ("draft", "Черновик протокола"), ("other", "Прочее")]
 STATUS = {"ok": "подтверждён", "pending": "без проверки по КР", "failed": "ТРЕБУЕТ ПРОВЕРКИ"}
 
@@ -30,6 +30,8 @@ def step_of(call: dict) -> str:
         return "facts"
     if h == _head(DRAFT_PROMPT):
         return "draft"
+    if h == _head(SECTIONS_PROMPT):
+        return "sections"
     if h.startswith("Ты — ведущий медицинский информатик"):
         return "rewrite"
     return "other"

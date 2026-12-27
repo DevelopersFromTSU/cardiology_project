@@ -1,7 +1,7 @@
 /**
  * Модель данных стенда. Отличия от исходного ТЗ (см. web/ТЗ.md, раздел «Правки»):
  *  - page: string — retriever.py отдаёт страницу строкой, иногда диапазоном «12-14»;
- *  - clause?: string — пункт рекомендаций пока не хранится в payload Qdrant;
+ *  - clause?: string — раздел рекомендаций;
  *  - StatementFeedback.verdict — отличает «Верно» от «ещё не размечено»;
  *  - ChatMessage.verification — результат «Перепроверить» у ответа.
  */
@@ -117,6 +117,8 @@ export interface ChunkRef {
   rank: number;
   text: string;
   cited: boolean;
+  /** Текст распознан неуверенно и ещё не сверен с книгой */
+  needsReview?: boolean;
 }
 
 export interface DraftStatement {
@@ -270,7 +272,7 @@ export interface LlmTestResult {
 }
 
 /** Шаг конвейера, на котором вызывалась модель */
-export type LlmStep = 'facts' | 'rewrite' | 'draft' | 'draft_retry' | 'chat_draft' | 'chat_qa' | 'other';
+export type LlmStep = 'facts' | 'rewrite' | 'sections' | 'draft' | 'draft_retry' | 'chat_draft' | 'chat_qa' | 'other';
 
 /** Полный запрос к модели и её ответ (режим «Исследователь») */
 export interface LlmCall {

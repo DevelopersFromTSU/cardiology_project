@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from . import drafting, exporting, kb, llm, processing, providers, rag, report, sessionlog, storage
-from .config import ALLOWED_EXT, CHAT_TOP_K, DRAFT_TOP_K, FAKE_LLM, FAKE_RAG, MAX_FILE_MB, UPLOAD_DIR
+from .config import ALLOWED_EXT, CHAT_TOP_K, DRAFT_TOP_K, FAKE_LLM, FAKE_RAG, MAX_FILE_MB, RAG_SEARCH, UPLOAD_DIR
 from .prompts import DRAFT_CHAT_PROMPT, QA_PROMPT, format_fragments
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -38,7 +38,7 @@ def _startup() -> None:
     processing.recover_after_restart()
     if FAKE_RAG or FAKE_LLM:
         log.warning("ВНИМАНИЕ: заглушки включены (FAKE_RAG=%s, FAKE_LLM=%s)", FAKE_RAG, FAKE_LLM)
-    log.info("LLM: %s; фрагментов для черновика: %s", llm.provider_info(), DRAFT_TOP_K)
+    log.info("LLM: %s; поиск: %s; фрагментов для черновика: %s", llm.provider_info(), RAG_SEARCH, DRAFT_TOP_K)
 
 
 # ---------- helpers ----------
@@ -287,12 +287,17 @@ def _chat_prompt(session: dict, mode: str, question: str, chunks: list[dict]) ->
     return "\n\n".join(parts), (DRAFT_CHAT_PROMPT if mode == "draft" else QA_PROMPT)
 
 
+def _chat_search(question: str, ctx: dict) -> list[dict]:
+    with llm.capture() as ctx["calls"]:  # выбор разделов — тоже запрос к модели, он виден во вкладке «Запросы»
+        return rag.search(question, CHAT_TOP_K)
+
+
 def _save_chat_call(session_id: str, mode: str, question: str, ctx: dict, result, error=None) -> None:
     try:
         entry = llm.call_entry("chat_draft" if mode == "draft" else "chat_qa", ctx["system"], ctx["prompt"],
                                result, error, temperature=0.2)
         label = "Вопрос: " + (question if len(question) <= 60 else question[:57] + "…")
-        storage.save_llm_calls(session_id, storage.new_id("run"), label, [entry])
+        storage.save_llm_calls(session_id, storage.new_id("run"), label, [*ctx.get("calls", []), entry])
     except Exception:
         log.warning("не удалось сохранить запрос чата", exc_info=True)
 
@@ -337,7 +342,7 @@ async def chat(session_id: str, body: ChatIn):
             yield _sse("start", {"messageId": msg["id"], "mode": body.mode})
 
             t_r = time.perf_counter()
-            chunks = await run_in_threadpool(rag.search, question, CHAT_TOP_K)
+            chunks = await run_in_threadpool(_chat_search, question, call_ctx)
             retrieval_ms = int((time.perf_counter() - t_r) * 1000)
             msg["chunkRefs"] = chunks
             yield _sse("chunks", {"chunks": chunks})
@@ -599,4 +604,5 @@ async def llm_test(provider_id: str, body: TestIn | None = None):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "fakeRag": FAKE_RAG, "fakeLlm": FAKE_LLM, "llm": llm.provider_info(), "draftTopK": DRAFT_TOP_K}
+    return {"ok": True, "fakeRag": FAKE_RAG, "fakeLlm": FAKE_LLM, "llm": llm.provider_info(), "draftTopK": DRAFT_TOP_K,
+            "search": RAG_SEARCH}

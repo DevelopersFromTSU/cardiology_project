@@ -60,7 +60,7 @@ def _dense(c, q, n, books=None):
         names = sorted({x["bookTitle"] for x in c["chunks"] if x["book"] in books})
         flt = models.Filter(must=[models.FieldCondition(key="book_title", match=models.MatchAny(any=names))])
     try:
-        got = vectors.client().query_points(vectors.COLLECTION, query=vectors.Cache.get([q])[0].tolist(), limit=n, query_filter=flt, with_payload=False).points
+        got = vectors.client().query_points(vectors.COLLECTION, query=vectors.query_vec(q).tolist(), limit=n, query_filter=flt, with_payload=False).points
     except Exception as e:
         raise store.Bad(f"Qdrant не отвечает ({type(e).__name__}): запущен ли контейнер?", 503) from None
     return [(c["by_pid"][str(p.id)], float(p.score)) for p in got if str(p.id) in c["by_pid"]]
@@ -78,10 +78,10 @@ def _bm25(c, q, n, books=None, k1=1.4, b=0.75):
     return [int(k) for k in np.argsort(-s)[:n] if s[k] > 0]
 
 
-def _rerank(c, q, idx, top):
+def _rerank(c, q, idx, top, wait=False):
     if not idx:
         return []
-    sc = vectors.rerank(q, [c["chunks"][k].get("search_text", c["chunks"][k]["text"]) for k in idx])
+    sc = vectors.rerank(q, [c["chunks"][k].get("search_text", c["chunks"][k]["text"]) for k in idx], wait=wait)
     return [(idx[k], float(sc[k])) for k in np.argsort(-sc)[:top]]
 
 
@@ -98,18 +98,21 @@ PICK = """Вопрос врача: {q}
 Ответь только JSON: {{"sections": [номера]}}"""
 
 
-def _tree(c, q, by_llm, books, k=6):
-    nodes = [n for n in c["nodes"] if not books or n["book"] in books]
+def _near(c, q, books=None, n=60):
+    """n ближайших разделов: всё оглавление десяти книг (около тысячи разделов с резюме) в запрос к модели не помещаем."""
     if c["nodeM"] is None:
-        c["nodeM"] = vectors.Cache.get([_node_text(n) for n in c["nodes"]])
-    pos = [j for j, n in enumerate(c["nodes"]) if not books or n["book"] in books]
-    order = np.argsort(-(c["nodeM"][pos] @ vectors.Cache.get([q])[0]))
+        c["nodeM"] = vectors.Cache.get([_node_text(x) for x in c["nodes"]])
+    pos = [j for j, x in enumerate(c["nodes"]) if not books or x["book"] in books]
+    return [c["nodes"][pos[j]] for j in np.argsort(-(c["nodeM"][pos] @ vectors.query_vec(q)))[:n]]
+
+
+def _tree(c, q, by_llm, books, k=6):
     if not by_llm:
-        return [nodes[j] for j in order[:k]]
+        return _near(c, q, books, k)
     key = (c["sig"], llm.settings()["text"], tuple(books or ()), q)
     if key in _picks:
         return _picks[key]
-    cand = [nodes[j] for j in order[:60]]                        # всё оглавление десяти книг в запрос не помещаем: 60 ближайших разделов
+    cand = _near(c, q, books)
     toc = "\n".join(f"{j}. [{n['bookTitle']}] {n['path']}" + (f" — {n['summary'][:300]}" if n["summary"] else "") for j, n in enumerate(cand, 1))
     got = llm.ask_json(PICK.format(q=q, k=k, toc=toc), role="text", max_tokens=300).get("sections", [])
     if len(_picks) > 5000:
@@ -124,6 +127,13 @@ def prefetch(qs, variants):
         c = corpus(); _tree(c, qs[0], False, None)                # матрицу разделов считаем один раз, до потоков
         with ThreadPoolExecutor(6) as ex:
             list(ex.map(lambda q: _tree(c, q, True, None), qs))
+
+
+def _inside(c, q, nodes, top, books=None, wait=False):
+    """Реранкер по фрагментам выбранных разделов и пяти ближайшим из всей базы — запас на случай неверно выбранного раздела."""
+    idx = list(dict.fromkeys(c["at"][n["book"], x] for n in nodes for x in n["chunks"] if (n["book"], x) in c["at"]))[:80]
+    near = [k for k, _ in _dense(c, q, 5 if nodes else 30, books)]
+    return _rerank(c, q, list(dict.fromkeys(idx + near)), top, wait)
 
 
 def run(q, variant="dense_rerank", top=10, books=None):
@@ -143,12 +153,47 @@ def run(q, variant="dense_rerank", top=10, books=None):
         got = _rerank(c, q, sorted(r, key=lambda k: -r[k])[:40], top)
     else:
         picked = _tree(c, q, variant == "tree_llm", books)
-        idx = list(dict.fromkeys(c["at"][n["book"], x] for n in picked for x in n["chunks"] if (n["book"], x) in c["at"]))
-        extra = [k for k, _ in _dense(c, q, 5, books) if k not in idx]     # запас на случай неверно выбранного раздела
-        got = _rerank(c, q, idx[:80] + extra, top)
+        got = _inside(c, q, picked, top, books)
     return [(c["chunks"][k], s) for k, s in got], [{"book": n["book"], "bookTitle": n["bookTitle"], "id": n["id"], "path": n["path"]} for n in picked]
 
 
 def view(c, score=None):
     return {"key": c["key"], "id": c["id"], "book": c["book"], "bookTitle": c["bookTitle"], "path": c["path"], "page": c["page"], "type": c["type"], "object": c.get("object"), "part": c.get("part"),
             "parts": c.get("parts"), "text": c["text"], "needsReview": bool(c.get("needs_review")), "score": None if score is None else round(score, 3)}
+
+
+# ---------------------------------------------------------------- для черновиков и чата сайта
+# Разделы выбирает модель, включённая на сайте (backend/kb_search.py): данные пациента не уходят в другую модель.
+WHOLE = 5000                              # таблица или схема до стольких знаков отдаётся целиком, длиннее — найденной частью
+_TAIL = re.compile(r"( — часть \d+ из \d+)?; полный текст — объект \w+$", re.M)
+
+
+def near_sections(qs, n=60):
+    """Для каждого запроса — ближайшие разделы с резюме: из них модель выбирает нужные."""
+    c = corpus()
+    return [[{"key": f"{x['book']}:{x['id']}", "bookTitle": x["bookTitle"], "path": x["path"], "summary": x["summary"][:300]} for x in _near(c, q, None, n)] for q in qs]
+
+
+def in_sections(q, keys, top):
+    """Фрагменты из выбранных разделов; без выбранных разделов — по всей базе (30 ближайших и реранкер)."""
+    c = corpus(); by = {f"{x['book']}:{x['id']}": x for x in c["nodes"]}
+    return _for_llm([(c["chunks"][k], s) for k, s in _inside(c, q, [by[k] for k in keys if k in by], top, wait=True)])
+
+
+def _for_llm(got):
+    """Разрезанная таблица возвращается целой и один раз, служебные пометки о частях убираются."""
+    out, seen = [], set()
+    for c, s in got:
+        v = view(c, s); m = _TAIL.search(c["text"])
+        if m and (c.get("parts") or 1) > 1:
+            if (c["book"], c["object"]) in seen:
+                continue
+            full = next((o["text"] for o in store.read(store.book_dir(c["book"]), "objects.jsonl") if o["id"] == c["object"]), "")
+            if 0 < len(full) <= WHOLE:
+                seen.add((c["book"], c["object"])); v["text"] = c["text"][:m.start()] + "\n" + full
+            else:
+                v["text"] = c["text"][:m.start()] + (m[1] or "") + c["text"][m.end():]
+        elif m:
+            v["text"] = c["text"][:m.start()] + c["text"][m.end():]
+        out.append(v)
+    return out

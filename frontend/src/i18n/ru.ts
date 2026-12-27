@@ -22,7 +22,8 @@ export const ru = {
     no: 'Нет',
     networkError: 'Ошибка сети. Проверьте подключение и попробуйте ещё раз.',
     page: 'стр.',
-    clause: 'п.',
+    clause: 'раздел',
+    needsReview: 'не сверено с книгой',
   },
   role: {
     label: 'Режим просмотра',
@@ -165,7 +166,7 @@ export const ru = {
     onlyCited: 'Только процитированные',
     rank: '№',
     document: 'Документ',
-    pageClause: 'Стр., п.',
+    pageClause: 'Стр., раздел',
     citedFull: 'Процитирован в ответе',
     score: 'Скор',
     cited: 'Цит.',

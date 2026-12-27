@@ -1,7 +1,7 @@
 ﻿# Запуск всего проекта на Windows одной командой: Qdrant, база знаний, бэкенд, интерфейс.
 #   .\start.ps1              всё сразу, каждый сервис в своём окне, затем откроется браузер
 #   .\start.ps1 -Fake        без моделей: вместо ответов ИИ и поиска для черновиков заглушки
-#   .\start.ps1 -NoKb        без раздела «База знаний»
+#   .\start.ps1 -NoKb        без сервиса базы знаний: раздел не откроется, черновики и чат — только с прежним поиском (RAG_SEARCH=old в .env)
 #   .\start.ps1 -NoBrowser   не открывать браузер
 #   .\start.ps1 -Restart     закрыть окна сервисов и запустить заново (после обновления кода или если что-то зависло)
 #   .\start.ps1 -Stop        закрыть окна сервисов; Qdrant продолжит работать
@@ -68,11 +68,15 @@ $have = @()
 for ($i = 0; $i -lt 30 -and -not $have; $i++) {
     try { $have = @('ok') + @((Invoke-RestMethod http://127.0.0.1:6333/collections -TimeoutSec 5).result.collections.name) } catch { Start-Sleep 1 }
 }
+$old = $env:RAG_SEARCH -eq 'old' -or ((Test-Path .env) -and (Select-String -Path .env -Pattern '^\s*RAG_SEARCH\s*=\s*["'']?old' -Quiet))
 if (-not $NoKb -and $have -notcontains 'rko_guidelines') {
-    Write-Host 'В Qdrant нет базы rko_guidelines: поиск в разделе «База знаний» работать не будет. Загрузить: python kb\scripts\report\load_qdrant.py' -ForegroundColor Yellow
+    Write-Host 'В Qdrant нет базы rko_guidelines: поиск, черновики и чат работать не будут. Загрузить: .venv\Scripts\python kb\scripts\report\load_qdrant.py' -ForegroundColor Yellow
 }
-if (-not $Fake -and $have -notcontains 'medical_docs') {
-    Write-Host 'В Qdrant нет базы medical_docs: черновики и чат работать не будут. Восстановить: python -m pipeline.kb_snapshot import <файл из kb_snapshots>' -ForegroundColor Yellow
+if ($old -and -not $Fake -and $have -notcontains 'medical_docs') {
+    Write-Host 'Включён прежний поиск (RAG_SEARCH=old), а базы medical_docs в Qdrant нет. Восстановить: python -m pipeline.kb_snapshot import <файл из kb_snapshots>' -ForegroundColor Yellow
+}
+if ($NoKb -and -not $old -and -not $Fake) {
+    Write-Host 'Без сервиса базы знаний черновики и чат искать не смогут. Прежний поиск включается строкой RAG_SEARCH=old в .env.' -ForegroundColor Yellow
 }
 
 $need = if ($Fake) { 'import fastapi, uvicorn, multipart' } else { "import sys, fastapi, uvicorn, multipart, openai, docx, dotenv, qdrant_client; from importlib.util import find_spec as f; sys.exit(not (f('FlagEmbedding') and f('sentence_transformers')))" }

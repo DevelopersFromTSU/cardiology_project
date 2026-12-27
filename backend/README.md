@@ -8,12 +8,12 @@ LLM — YandexGPT, Qwen Cloud или локальная модель в конт
 ```
 анкета (.docx/.pdf/.txt/.md)
   → извлечение фактов (LLM, промпт из прежнего app.py)
-  → rewrite_patient_query (LLM) → hybrid_search (Qdrant + BGE-M3 + реранкер, 15–30 фрагментов)
+  → цели поиска по правилам (intents.py) → разделы КР → фрагменты из них (kb_search.py, сервис kb/)
   → черновик протокола (LLM): тезисы по разделам + номера фрагментов + дословные цитаты
   → проверка цитат: цитата должна реально находиться в указанном фрагменте
 ```
 
-Чат (уточняющие вопросы и Q&A по рекомендациям): вопрос → `hybrid_search` (10 фрагментов) → ответ LLM
+Чат (уточняющие вопросы и Q&A по рекомендациям): вопрос → разделы → 20 фрагментов → ответ LLM
 потоком (SSE) со ссылками `[n]`, где n — номер фрагмента (rank).
 
 ## Запуск
@@ -45,7 +45,8 @@ LLM — YandexGPT, Qwen Cloud или локальная модель в конт
 | `QWEN_BASE_URL` | `https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1` | адрес API |
 | `QWEN_MODEL` | `qwen3.8-27b` | модель |
 | `QWEN_ENABLE_THINKING` | `true` | режим рассуждений (медленнее; `false` — быстрее) |
-| `RAG_DRAFT_TOP_K` / `RAG_CHAT_TOP_K` | `30` для Qwen Cloud, иначе `15` / `10` | сколько фрагментов КР брать (окно YandexGPT Lite — 32k токенов; у локальной модели — как настроен сервер) |
+| `RAG_SEARCH`, `RAG_DRAFT_CHAPTERS` | `chapters`, `1` | поиск: новая база с выбором разделов моделью, без выбора (`vectors`) или прежняя (`old`) — docs/ARCHITECTURE.md, раздел 4 |
+| `RAG_DRAFT_TOP_K` / `RAG_CHAT_TOP_K` | `45` / `20`; для прежнего поиска `15` / `10` | сколько фрагментов КР брать, если запрос один (по целям анкеты число задаёт `intents.py`) |
 | `BACKEND_MAX_FILE_MB` | `20` | лимит файла |
 | `BACKEND_DATA_DIR` | `backend/data` | где лежат SQLite и загруженные анкеты |
 | `BACKEND_FAKE_RAG`, `BACKEND_FAKE_LLM` | выкл. | заглушки для проверки связки без Qdrant/ключа |
@@ -63,7 +64,7 @@ $env:BACKEND_FAKE_RAG="1"; $env:BACKEND_FAKE_LLM="1"; uvicorn backend.main:app -
 | `processing.py` | фоновая обработка файлов в одном потоке (модели тяжёлые — анкеты пакета идут по очереди) |
 | `drafting.py` | анкета → факты → поиск → черновик; проверка цитат |
 | `prompts.py` | промпты (из прежнего Streamlit `app.py`, отчёт врача переведён в JSON-тезисы) |
-| `llm.py`, `rag.py` | вызовы LLM (`pipeline/pipeline3_retrieve/llm_client.py` → `yandex_client.py` / `qwen_client.py` / `local_client.py`) и `retriever.py` |
+| `llm.py`, `rag.py`, `kb_search.py` | вызовы LLM (`pipeline/pipeline3_retrieve/llm_client.py` → клиенты моделей); поиск: `kb_search.py` — новая база через сервис `kb/`, `retriever.py` — прежняя |
 | `parsing.py` | текст из .docx (включая таблицы), .pdf (текстовый слой), .txt/.md |
 | `exporting.py` | экспорт в .docx/.txt |
 | `storage.py` | SQLite: сессии, сообщения, черновики, разметка, пакеты |
