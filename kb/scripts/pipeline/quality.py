@@ -105,7 +105,8 @@ def object_reasons(o, words):
     if o.get("edited") or o.get("fixed"):
         return out
     if not o.get("checked") and not o.get("error"):       # слова сверяются ниже, а верность стрелок и веток кодом не проверить
-        out.append(r("unchecked", "warn", "картинку прочитала модель: сверьте стрелки, ветки и числа с оригиналом"))
+        who = "разобрал код (OCR и линии)" if o.get("by") == "cv" else "прочитала модель"
+        out.append(r("unchecked", "warn", f"картинку {who}: сверьте стрелки, ветки и числа с оригиналом"))
     blocks = o.get("blocks") or []
     text = letters(o["text"] + (o["title"] or "") + (o.get("caption") or ""))
     lost = [b["text"] for b in blocks if len(letters(b["text"])) >= 3 and letters(b["text"]) not in text]
@@ -117,7 +118,14 @@ def object_reasons(o, words):
     if o.get("restored"):
         out.append(r("disputed", "warn", "модель спорила сама с собой при сверке картинки"))
     for d in o.get("doubts") or []:                    # сомнения разбора картинки без модели — чанкам с этим местом
-        if d.get("kind") == "cell":                    # число шкалы риска: чтения разошлись или не растёт с соседними
+        if d.get("kind") == "ocr":                     # OCR не уверен в строке: число могло прочитаться неверно
+            out.append(r("ocr_doubt", "warn", f"{d['text']}: {d['src'][:120]}"))
+        elif d.get("kind") == "loose":                 # блок схемы, к которому не нашлось ни одной линии
+            out.append({**r("loose_block", "warn", f"{d['text']}: {d['src'][:120]}"),
+                        "about": [x.strip()[:20] for x in d["src"].split(";")]})
+        elif d.get("kind") == "reading":               # инфографика, график: текст есть, связей между частями нет
+            out.append(r("reading_order", "warn", d["text"]))
+        elif d.get("kind") == "cell":                  # число шкалы риска: чтения разошлись или не растёт с соседними
             out.append({**r("cell_doubt", "warn", f"число шкалы ({d['src'][:40]}) {d['text'][:160]}"),
                         "about": [d["src"].split(",")[0][:20]]})
         else:                                          # связь блок-схемы без наконечника

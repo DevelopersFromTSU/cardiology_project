@@ -73,6 +73,22 @@ def fix_twins(text, russian=True):
     return EOK.sub(lambda m: f"ЕОК {m.group(1)} {m.group(2).translate(TO_LAT)}", " ".join(out))
 
 
+SIGNS = [
+    # «≥» OCR читает как «2»: давление «2140/90» и «рСКФ 230» не бывают, это «≥140/90» и «≥30»
+    (re.compile(r"(?<![\d.,/])2(1\d\d\s?/\s?\d{2,3})"), r"≥\1"),
+    (re.compile(r"(СКФ\D{0,3}?)2([1-9]\d)(?!\d)"), r"\1≥\2"),
+    # верхний индекс теряется: «х109/л» — это «×10⁹/л» (тромбоциты, лейкоциты)
+    (re.compile(r"[хx×]\s?10([69])\s?/\s?л"), lambda m: "×10" + "⁶⁹"[m.group(1) == "9"] + "/л"),
+]
+
+
+def fix_signs(text):
+    """Знаки, которые OCR читает цифрами, — только там, где прочитанное число невозможно по смыслу."""
+    for rx, rep in SIGNS:
+        text = rx.sub(rep, text)
+    return text
+
+
 def lines(img, cls=True):
     """img: PIL.Image или путь -> строки текста с рамками в координатах исходной картинки."""
     from PIL import Image
@@ -86,5 +102,5 @@ def lines(img, cls=True):
     for quad, text, score in res:
         xs, ys = [p[0] for p in quad], [p[1] for p in quad]
         out.append({"box": [round(min(xs) / SCALE), round(min(ys) / SCALE), round(max(xs) / SCALE), round(max(ys) / SCALE)],
-                    "text": fix_twins(text.strip(), russian), "score": round(float(score), 3)})
+                    "text": fix_signs(fix_twins(text.strip(), russian)), "score": round(float(score), 3)})
     return out

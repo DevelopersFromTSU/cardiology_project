@@ -410,7 +410,9 @@ def parse(img):
     for e in edges:                                  # пометка «проверить»: направление не подтверждено наконечником
         e["doubt"] = "" if e["sure"] else "наконечника не видно, направление по расположению"
     labelled = {(e["src"], e["dst"]) for e in edges}
-    return {"size": [w, h], "nodes": [{k: n[k] for k in ("id", "box", "text", "kind")} for n in nodes],
+    return {"size": [w, h], "nodes": [{**{k: n[k] for k in ("id", "box", "text", "kind")},
+                                       "ocr": [{"text": ln["text"], "score": ln.get("score", 1.0)} for ln in n["lines"]]}
+                                      for n in nodes],
             "edges": [e for k, e in enumerate(edges) if (e["src"], e["dst"]) not in {(x["src"], x["dst"]) for x in edges[:k]}],
             "lines": len(labelled)}
 

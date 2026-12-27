@@ -105,5 +105,37 @@ class Labels(unittest.TestCase):
         self.assertEqual(nodes[0]["box"], [300, 100, 500, 180])
 
 
+
+try:
+    import figures_local  # noqa: E402
+except ImportError:
+    figures_local = None
+
+
+@unittest.skipIf(figures_local is None, "нет зависимостей figures_local")
+class ExtraDoubts(unittest.TestCase):
+    """Общие пометки картинок (3.6): неуверенный OCR в числах, блок схемы без связей, текст по порядку чтения."""
+
+    def test_ocr_numbers_only(self):
+        lines = [{"box": [0, 0, 10, 10], "text": "ЛЖ 35 %", "score": 0.7},
+                 {"box": [0, 0, 10, 10], "text": "Кардиоверсия", "score": 0.5},
+                 {"box": [0, 0, 10, 10], "text": "≥140/90", "score": 0.98}]
+        d = figures_local.extra_doubts("table", lines, None, False)
+        self.assertEqual([x["kind"] for x in d], ["ocr"])
+        self.assertIn("ЛЖ 35", d[0]["src"])
+        self.assertNotIn("Кардиоверсия", d[0]["src"])
+
+    def test_loose_and_reading(self):
+        flow = {"size": [1000, 1000], "edges": [{"src": 1, "dst": 2}],
+                "nodes": [{"id": 1, "box": [0, 200, 100, 250], "text": "А", "kind": "box", "ocr": []},
+                          {"id": 2, "box": [0, 400, 100, 450], "text": "Б", "kind": "box", "ocr": []},
+                          {"id": 3, "box": [500, 400, 600, 450], "text": "Брошенный блок", "kind": "box", "ocr": []},
+                          {"id": 4, "box": [0, 10, 900, 40], "text": "Заголовок", "kind": "box", "ocr": []}]}
+        d = figures_local.extra_doubts("flowchart", [], flow, False)
+        self.assertEqual([x["kind"] for x in d], ["loose"])
+        self.assertIn("Брошенный блок", d[0]["src"])
+        self.assertEqual([x["kind"] for x in figures_local.extra_doubts("infographic", [], None, True)], ["reading"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -40,10 +40,16 @@ def classify(im):
     small.save(buf, "PNG")
     body = {"model": vlm.MODEL, "prompt": KIND_PROMPT, "images": [base64.b64encode(buf.getvalue()).decode()], "stream": False,
             "think": False, "options": {"temperature": 0, "num_predict": 8, "num_ctx": 4096}}
-    try:
-        req = urllib.request.Request(vlm.HOST + "/api/generate", json.dumps(body).encode(), {"Content-Type": "application/json"})
-        ans = json.load(urllib.request.urlopen(req, timeout=600))["response"].strip().lower()
-    except Exception:
+    ans = None
+    for attempt in range(2):                         # разовый сбой Ollama (модель выгружалась) — повтор
+        try:
+            req = urllib.request.Request(vlm.HOST + "/api/generate", json.dumps(body).encode(), {"Content-Type": "application/json"})
+            ans = json.load(urllib.request.urlopen(req, timeout=600))["response"].strip().lower()
+            break
+        except Exception as e:
+            print(f"  тип картинки: Ollama не ответила ({type(e).__name__}: {str(e)[:120]})", file=sys.stderr)
+            continue
+    if ans is None:
         return None
     word = ans.split()[0].strip(".,:") if ans.split() else ""
     return word if word in KINDS else "other"
@@ -108,6 +114,33 @@ def tree_text(res):
     return title, "\n".join(lines)
 
 
+LOW_NUM = 0.9      # строка с числом и уверенностью OCR ниже — число могло прочитаться неверно. На 85 картинках
+                   # (906 строк с числами): помечено 153, из них не совпали с эталоном 65 — почти половина всех таких
+                   # ошибок (138). Строки без чисел не помечаются: ошибка в слове безопаснее, а пометок вышло бы втрое больше
+
+
+def extra_doubts(kind, lines, flow, reading):
+    """Сомнения, общие для всех картинок (пункт 3.6): неуверенное чтение OCR в строках с числами,
+    блоки схемы без связей, картинка, описанная только текстом по порядку чтения."""
+    out = []
+    read = [l for n in flow["nodes"] for l in n.get("ocr", [])] if flow else lines      # строки OCR с уверенностью
+    num = [l for l in read if l.get("score") is not None and l["score"] < LOW_NUM and any(ch.isdigit() for ch in l["text"])]
+    if num:
+        out.append({"kind": "ocr", "src": "; ".join(one_line(l["text"])[:30] for l in num[:4]), "dst": "",
+                    "text": f"OCR не уверен в {len(num)} строках с числами"})
+    if flow:
+        linked = {i for e in flow["edges"] for i in (e["src"], e["dst"])}
+        h = flow["size"][1]
+        loose = [n for n in flow["nodes"] if n["kind"] == "box" and n["id"] not in linked and n["box"][1] > 0.12 * h]
+        if loose and flow["edges"]:
+            out.append({"kind": "loose", "src": "; ".join(one_line(n["text"])[:30] for n in loose[:4]), "dst": "",
+                        "text": f"{len(loose)} блок(ов) в рамке без связей: стрелка могла потеряться"})
+    if reading:
+        out.append({"kind": "reading", "src": "", "dst": "", "text": f"тип «{kind or 'не определён'}»: описание — текст OCR по "
+                    "порядку чтения, смысл рисунка (что с чем связано) не передан"})
+    return out
+
+
 def reading_text(lines):
     """Строки OCR -> текст по порядку чтения (сверху вниз, слева направо; строки одного ряда через « | »)."""
     rows = []
@@ -121,10 +154,12 @@ def reading_text(lines):
     return "\n".join(" | ".join(l["text"] for l in sorted(r[1], key=lambda l: l["box"][0])) for r in rows)
 
 
-def describe(png):
+def describe(png, kind=None):
+    """kind — тип картинки, если он уже известен (оценка разбора при верном типе); иначе его определяет модель."""
     from PIL import Image
+    reading = False
     im = Image.open(io.BytesIO(png)) if isinstance(png, (bytes, bytearray)) else Image.open(png)
-    kind = classify(im)
+    kind = kind or classify(im)
     if kind == "flowchart":
         res = flowchart.parse(im)
         title, text = tree_text(res)
@@ -154,10 +189,11 @@ def describe(png):
                 lines, doubts = res["lines"], []
             else:
                 lines = ocr.lines(im)
-                title, text, doubts = "", reading_text(lines), []
+                title, text, doubts, reading = "", reading_text(lines), [], True
     else:
         lines = ocr.lines(im)
-        title, text, doubts = "", reading_text(lines), []
+        title, text, doubts, reading = "", reading_text(lines), [], True
+    doubts += extra_doubts(kind, lines, res if kind == "flowchart" else None, reading)
     blocks = [{"id": k + 1, "box": [int(v) for v in b["box"]], "text": b["text"], "src": "ocr"} for k, b in enumerate(lines)]
     return {"kind": kind or "unknown", "title": title, "text": text, "blocks": blocks, "doubts": doubts, "missing": [],
             "error": None if kind else "Ollama недоступна: тип картинки не определён, описание — текст OCR"}

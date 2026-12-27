@@ -89,6 +89,13 @@ class Flowchart(unittest.TestCase):
         self.assertEqual(ocr.fix_twins("QRS-комплексами"), "QRS-комплексами")
         self.assertEqual(ocr.fix_twins("suргаvеntriсulаr tасhусаrdiа"), "supraventricular tachycardia")
 
+    def test_signs(self):
+        self.assertEqual(ocr.fix_signs("Ад 2140/90 мм рт.ст"), "Ад ≥140/90 мм рт.ст")      # «≥» прочитан как «2»
+        self.assertEqual(ocr.fix_signs("рСКФ 230"), "рСКФ ≥30")
+        self.assertEqual(ocr.fix_signs("≤ 50 х109/л"), "≤ 50 ×10⁹/л")
+        self.assertEqual(ocr.fix_signs("АД 120-130"), "АД 120-130")
+        self.assertEqual(ocr.fix_signs("12140/90"), "12140/90")
+
 
 if __name__ == "__main__":
     unittest.main()
