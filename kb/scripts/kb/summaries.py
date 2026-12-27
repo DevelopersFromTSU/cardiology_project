@@ -39,7 +39,7 @@ def run(ctx, i):
     p = d / "summaries.json"
     S = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     todo = [n for n in nodes if n["hash"] not in S]
-    ctx.log(f"модель: {llm.settings()['text']}; узлов {len(nodes)}, без резюме {len(todo)}")
+    ctx.log(f"модель: {llm.provider('text')}; узлов {len(nodes)}, без резюме {len(todo)}")
 
     def path(n):
         out = [n["title"]]
@@ -61,12 +61,12 @@ def run(ctx, i):
         levels.setdefault(depth(n), []).append(n)
     ctx.progress(0, len(todo))
     for lv in sorted(levels):                       # раздел пишется по резюме своих детей, поэтому уровни идут по очереди
-        ex = ThreadPoolExecutor(PARALLEL)
+        ex = ThreadPoolExecutor(1 if llm.provider("text").startswith("ollama:") else PARALLEL)   # Ollama на CPU всё равно по одному
         try:
             jobs = {ex.submit(_write, book, path(n), body(n)): n for n in levels[lv]}
             for f in as_completed(jobs):            # сохраняем каждое готовое: остановка или сбой не теряют сделанного
                 n = jobs[f]
-                S[n["hash"]] = {"summary": f.result(), "by": llm.settings()["text"], "at": store.now(), "title": n["title"]}
+                S[n["hash"]] = {"summary": f.result(), "by": llm.provider("text"), "at": store.now(), "title": n["title"]}
                 with store.LOCK:
                     edits.write_json(p, {**(json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}), n["hash"]: S[n["hash"]]})
                 done += 1; ctx.progress(done, len(todo))

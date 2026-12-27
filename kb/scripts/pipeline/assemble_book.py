@@ -76,20 +76,29 @@ def build_objects(grid, tables, figures):
 def apply_fixes(objs, path):
     """Ручные правки описаний рисунков, проверенных глазами: <книга>/figure_fixes.json = {файл картинки: [[было, стало], ...]}.
     Ключ — имя файла картинки или id объекта (для таблиц без картинки).
-    Модель ошибается в одних и тех же местах; правка не теряется при пересборке, а если строки «было» уже нет — печатается предупреждение."""
+    Модель ошибается в одних и тех же местах; правка не теряется при пересборке, а если строки «было» уже нет — печатается предупреждение.
+    Описание считается исправленным человеком (fixed: сомнения разбора не показываются), только если легли все правки текста.
+    Правка одного названия описание не проверяет, а правки, написанные для другого описания (картинку прочитали заново,
+    например локально кодом вместо Gemini), ложатся частично — тогда сомнения разбора остаются."""
     if not path.exists():
         return
     fixes = json.loads(path.read_text(encoding="utf-8"))
     for o in objs.values():
+        text_fixes = applied = 0
         for old, new in fixes.get(str(o.get("file") or "").split("/")[-1], []) + fixes.get(o["id"], []):
             if old == "__title__":                          # название, которого на самой картинке нет (стоит на странице над ней)
                 o["title"] = o["caption"] = new
-                o["fixed"] = True
-            elif old in o["text"]:
+                continue
+            text_fixes += 1
+            if old in o["text"]:
                 o["text"] = o["text"].replace(old, new)
-                o["fixed"] = True
-            elif new not in o["text"]:
+                applied += 1
+            elif new in o["text"]:
+                applied += 1
+            else:
                 print(f"  ручная правка не легла: {o['id']} «{old[:60]}»")
+        if text_fixes and applied == text_fixes:
+            o["fixed"] = True
 
 
 def mark_checked(objs, path):
