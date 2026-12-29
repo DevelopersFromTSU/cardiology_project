@@ -109,7 +109,7 @@ export function MetricsPage() {
   const qc = useQueryClient();
   const { jobs, refresh } = useJobs();
   const { data } = useQuery({ queryKey: ['kb', 'metrics'], queryFn: () => get<{ variants: Record<string, string>; queries: Question[]; runs: Run[] }>('/metrics') });
-  const [vs, setVs] = useState(['dense_rerank', 'dense', 'hybrid_rerank', 'tree']);
+  const [vs, setVs] = useState(['hybrid_rerank', 'dense_rerank', 'dense', 'tree']);
   const [drafts, setDrafts] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);

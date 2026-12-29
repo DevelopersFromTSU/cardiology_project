@@ -3,7 +3,7 @@
 Вектор — USER-bge-m3 по полю search_text; в payload — текст, книга, раздел, путь, страницы, ссылка на объект, пометка needs_review и её причины.
 Точка = (книга, id чанка): меняются только отличающиеся точки, лишние удаляются.
 
-    python scripts/report/load_qdrant.py                       # QDRANT_URL и KB_COLLECTION из .env.kb, по умолчанию localhost:6333, rko_guidelines
+    python scripts/report/load_qdrant.py                       # QDRANT_URL и KB_COLLECTION из .env.kb, по умолчанию localhost:6333, rko_local
     python scripts/report/load_qdrant.py --recreate            # пересоздать коллекцию
     python scripts/report/load_qdrant.py --check "целевое давление при АГ"   # после загрузки: пробный поиск
 """

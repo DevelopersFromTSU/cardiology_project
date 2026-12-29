@@ -126,7 +126,7 @@ def prefetch(qs, variants):
             list(ex.map(lambda q: _tree(c, q, True, None), qs))
 
 
-def run(q, variant="dense_rerank", top=10, books=None):
+def run(q, variant="hybrid_rerank", top=10, books=None):
     """-> [(чанк, оценка)], [выбранные разделы]"""
     if variant not in VARIANTS:
         raise store.Bad("неизвестный вариант поиска")

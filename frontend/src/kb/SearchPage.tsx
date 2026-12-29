@@ -33,7 +33,7 @@ export function HitCard({ h, n, children }: { h: Hit; n: number; children?: Reac
 export function SearchPage() {
   const [p, setP] = useSearchParams();
   const [q, setQ] = useState(p.get('q') ?? '');
-  const variant = p.get('variant') ?? 'dense_rerank';
+  const variant = p.get('variant') ?? 'hybrid_rerank';
   const book = p.get('book') ?? '';
   const asked = p.get('q') ?? '';
   const books = useQuery({ queryKey: ['kb', 'books'], queryFn: () => get<Book[]>('/books') });

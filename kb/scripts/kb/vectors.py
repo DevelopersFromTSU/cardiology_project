@@ -12,7 +12,7 @@ from _env import KB
 
 NS = uuid.UUID("5d7c3a52-0c1e-4b5f-9a63-5a8e1f0c7e11")
 FIELDS = ("id", "section", "path", "type", "page", "page_end", "object", "part", "parts", "text", "search_text", "edited", "needs_review")
-COLLECTION = os.environ.get("KB_COLLECTION", "rko_guidelines")
+COLLECTION = os.environ.get("KB_COLLECTION", "rko_local")
 URL = os.environ.get("QDRANT_URL", "http://localhost:6333")
 EMB, RER, MAXLEN, DIM = "deepvk/USER-bge-m3", "BAAI/bge-reranker-v2-m3", 1024, 1024
 GPU = threading.RLock()                    # видеокарта одна: модели и детектор работают по очереди

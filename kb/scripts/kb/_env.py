@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 KB = Path(os.environ.get("KB_HOME") or ROOT / "work/kb")               # KB_HOME, KB_BOOKS, KB_DATASET подменяют папки в тестах
-BOOKS = Path(os.environ.get("KB_BOOKS") or ROOT / "work/pipeline")
+BOOKS = Path(os.environ.get("KB_BOOKS") or ROOT / "work/local")                 # книги новой локальной сборки (build_all.py); старые — work/pipeline
 DATASET = Path(os.environ.get("KB_DATASET") or ROOT / "data/dataset")
 
 

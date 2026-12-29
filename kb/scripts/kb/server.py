@@ -317,7 +317,7 @@ def evaluate(tag: str, b: Base):
 
 # ---------------------------------------------------------------- поиск и метрики
 @app.get("/search")
-def do_search(q: str, variant: str = "dense_rerank", top: int = 10, book: str | None = None):
+def do_search(q: str, variant: str = "hybrid_rerank", top: int = 10, book: str | None = None):
     if len(q.strip()) < 3:
         raise Bad("слишком короткий запрос")
     try:
@@ -363,7 +363,7 @@ def q_judge(q: str, b: Judge):
 
 class Run(Base):
     step: str
-    variants: list[str] = ["dense_rerank", "dense", "hybrid_rerank", "tree"]
+    variants: list[str] = ["hybrid_rerank", "dense_rerank", "dense", "tree"]
     drafts: bool = False
 
 
