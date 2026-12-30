@@ -124,6 +124,12 @@ export function StatementItem({
         <VerificationBadge v={st.verification} />
         <FeedbackBadge st={st} />
       </div>
+      {st.doubt && (
+        <p className="flex items-start gap-1.5 px-3 pb-2 text-sm text-warn-fg">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {st.doubt}
+        </p>
+      )}
 
       {open && (
         <div className="space-y-3 border-t border-border p-3">

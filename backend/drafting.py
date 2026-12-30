@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import calc
 from . import intents as intents_mod
-from . import llm, rag, sessionlog, storage
+from . import llm, negations, rag, sessionlog, storage
 from .config import DRAFT_TOP_K, FAKE_LLM
 from .prompts import DRAFT_PROMPT, DRAFT_SECTIONS, FACTS_PROMPT, format_fragments
 
@@ -285,6 +285,9 @@ def build_draft(questionnaire: str, extras: list[str]) -> dict:
                 statements, draft, gaps = st2, draft2, draft_gaps(st2)
     if not statements:
         raise ValueError("Модель не вернула ни одного тезиса")
+    n_neg = negations.mark(questionnaire, statements)  # «отрицает», где в анкете «нет данных» → «Требует проверки»
+    if n_neg:
+        sessionlog.warn("Тезисов с отрицанием там, где в анкете «нет данных»: %d — помечены «Требует проверки»", n_neg)
     warning = f"Черновик неполный: {_gaps_text(gaps)}. Проверьте или запустите обработку повторно." if gaps else None
 
     n_cit = sum(len(s["citations"]) for s in statements)
@@ -323,7 +326,8 @@ def reverify_statement(session_id: str, statement_id: str) -> dict | None:
     for m in storage.list_messages(session_id, "draft"):
         for c in m.get("chunkRefs") or []:
             chunks[c["chunkId"]] = c
-    st["verification"] = verify_statement(st, chunks)
+    # сомнение кода (ложное отрицание) цитатой не снимается: тезис остаётся «Требует проверки»
+    st["verification"] = "failed" if st.get("doubt") else verify_statement(st, chunks)
     storage.save_draft(session_id, statements)
     storage.touch_session(session_id)
     return st

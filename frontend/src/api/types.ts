@@ -128,6 +128,8 @@ export interface DraftStatement {
   text: string;
   citations: Citation[];
   verification: Verification;
+  /** Сомнение кода, например «отрицает», хотя в анкете «нет данных» (backend/negations.py) */
+  doubt?: string;
   feedback?: StatementFeedback;
 }
 

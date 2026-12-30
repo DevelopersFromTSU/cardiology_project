@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 from statistics import mean, pstdev
 
-from backend import calc, exporting
+from backend import calc, exporting, negations
 from eval import judge, stats
 from eval.facts_check import check, lines
 from eval.report import NO_LIMITS, row
@@ -32,7 +32,8 @@ KINDS = {"anketa": "из анкеты", "needs_data": "нужны данные �
 # показатель: (подпись, True — чем больше, тем лучше)
 METRICS = {
     "facts_precision": ("Факты: точность полей", True), "facts_recall": ("Факты: полнота полей", True),
-    "facts_negation": ("Факты: ошибки отрицаний", False), "facts_extra": ("Факты: приписанные (судья)", False),
+    "facts_negation": ("Факты: ошибки отрицаний", False),
+    "draft_negation": ("Черновик: «отрицает» при «нет данных» в анкете", False), "facts_extra": ("Факты: приписанные (судья)", False),
     "quotes": ("Цитаты найдены дословно", True), "sourced": ("Рекомендации с подтверждённой цитатой", True),
     "faithful": ("Тезис подтверждён цитатой (судья)", True), "rubric": ("Чек-лист", True),
     **{f"rubric_{k}": (f"Чек-лист: {v}", True) for k, v in KINDS.items() if k},
@@ -86,6 +87,9 @@ def one(stem: str, r: dict, use_judge: bool, tag: str, manual: dict) -> dict:
         notes += [f"факты, {f['field']}: в анкете «{f['gold']}», в фактах «{f['got'] or 'нет'}»" for f in c["fields"] if not f["ok"]]
         if c["extra_numbers"]:
             notes.append("числа в фактах, которых нет в анкете: " + ", ".join(c["extra_numbers"]))
+        neg = [(s, negations.doubts(anketa, s["text"], s.get("section"))) for s in r["statements"]]
+        m["draft_negation"] = (sum(bool(t) for _, t in neg), len(neg))
+        notes += [f"черновик, «отрицает» при «нет данных» ({', '.join(t)}): {s['text']}" for s, t in neg if t]
         bad, total, why = numbers(anketa, r["statements"])
         m["numbers_bad"] = (bad, total)
         notes += why
