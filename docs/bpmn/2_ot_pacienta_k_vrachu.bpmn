@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" id="defs_patient" targetNamespace="http://cardio/bpmn">
+<bpmn:collaboration id="collab_patient">
+<bpmn:participant id="Pat" name="Пациент" processRef="proc_Pat"/>
+<bpmn:participant id="Sys" name="Система Cardio" processRef="proc_Sys"/>
+<bpmn:participant id="Doc" name="Врач" processRef="proc_Doc"/>
+<bpmn:messageFlow id="f5" name="анкета" sourceRef="p3" targetRef="s"/>
+<bpmn:messageFlow id="f23" name="черновик с цитатами и пометками" sourceRef="e" targetRef="d0"/>
+<bpmn:messageFlow id="f33" name="вопрос" sourceRef="ask" targetRef="Sys"/>
+<bpmn:messageFlow id="f34" name="ответ со ссылками" sourceRef="Sys" targetRef="ask"/>
+</bpmn:collaboration>
+<bpmn:process id="proc_Pat" isExecutable="false">
+<bpmn:startEvent id="p0" name="Назначен приём"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
+<bpmn:userTask id="p1" name="Заполнить анкету на сайте"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:userTask>
+<bpmn:userTask id="p2" name="Проверить свои ответы"><bpmn:incoming>f2</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing></bpmn:userTask>
+<bpmn:userTask id="p3" name="Отправить анкету врачу"><bpmn:incoming>f3</bpmn:incoming><bpmn:outgoing>f4</bpmn:outgoing></bpmn:userTask>
+<bpmn:endEvent id="p4" name="Анкета передана"><bpmn:incoming>f4</bpmn:incoming></bpmn:endEvent>
+<bpmn:sequenceFlow id="f1" sourceRef="p0" targetRef="p1"/>
+<bpmn:sequenceFlow id="f2" sourceRef="p1" targetRef="p2"/>
+<bpmn:sequenceFlow id="f3" sourceRef="p2" targetRef="p3"/>
+<bpmn:sequenceFlow id="f4" sourceRef="p3" targetRef="p4"/>
+</bpmn:process>
+<bpmn:process id="proc_Sys" isExecutable="false">
+<bpmn:laneSet id="ls_Sys">
+<bpmn:lane id="lane_Sys_0" name="Код"><bpmn:flowNodeRef>s</bpmn:flowNodeRef><bpmn:flowNodeRef>goal</bpmn:flowNodeRef><bpmn:flowNodeRef>g1</bpmn:flowNodeRef><bpmn:flowNodeRef>near</bpmn:flowNodeRef><bpmn:flowNodeRef>frag</bpmn:flowNodeRef><bpmn:flowNodeRef>db</bpmn:flowNodeRef><bpmn:flowNodeRef>calc</bpmn:flowNodeRef><bpmn:flowNodeRef>cite</bpmn:flowNodeRef><bpmn:flowNodeRef>save</bpmn:flowNodeRef><bpmn:flowNodeRef>e</bpmn:flowNodeRef></bpmn:lane>
+<bpmn:lane id="lane_Sys_1" name="Языковая модель"><bpmn:flowNodeRef>fact</bpmn:flowNodeRef><bpmn:flowNodeRef>rew</bpmn:flowNodeRef><bpmn:flowNodeRef>sel</bpmn:flowNodeRef><bpmn:flowNodeRef>dr</bpmn:flowNodeRef><bpmn:flowNodeRef>g2</bpmn:flowNodeRef></bpmn:lane>
+</bpmn:laneSet>
+<bpmn:startEvent id="s" name="Анкета получена"><bpmn:outgoing>f6</bpmn:outgoing><bpmn:messageEventDefinition id="med_s"/></bpmn:startEvent>
+<bpmn:serviceTask id="fact" name="Извлечь факты из анкеты"><bpmn:incoming>f6</bpmn:incoming><bpmn:outgoing>f7</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:scriptTask id="goal" name="Собрать цели поиска по правилам"><bpmn:incoming>f7</bpmn:incoming><bpmn:outgoing>f8</bpmn:outgoing></bpmn:scriptTask>
+<bpmn:exclusiveGateway id="g1" name="Цели найдены?"><bpmn:incoming>f8</bpmn:incoming><bpmn:outgoing>f9</bpmn:outgoing><bpmn:outgoing>f10</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:serviceTask id="rew" name="Составить запрос по фактам"><bpmn:incoming>f10</bpmn:incoming><bpmn:outgoing>f11</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:scriptTask id="near" name="Найти 60 близких разделов"><bpmn:incoming>f9</bpmn:incoming><bpmn:incoming>f11</bpmn:incoming><bpmn:outgoing>f12</bpmn:outgoing><bpmn:property id="prop_f14" name="__targetRef_placeholder"/><bpmn:dataInputAssociation id="f14"><bpmn:sourceRef>db</bpmn:sourceRef><bpmn:targetRef>prop_f14</bpmn:targetRef></bpmn:dataInputAssociation></bpmn:scriptTask>
+<bpmn:serviceTask id="sel" name="Выбрать нужные разделы, до 6"><bpmn:incoming>f12</bpmn:incoming><bpmn:outgoing>f13</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:scriptTask id="frag" name="Отобрать лучшие фрагменты"><bpmn:incoming>f13</bpmn:incoming><bpmn:outgoing>f16</bpmn:outgoing><bpmn:property id="prop_f15" name="__targetRef_placeholder"/><bpmn:dataInputAssociation id="f15"><bpmn:sourceRef>db</bpmn:sourceRef><bpmn:targetRef>prop_f15</bpmn:targetRef></bpmn:dataInputAssociation></bpmn:scriptTask>
+<bpmn:dataStoreReference id="db" name="База знаний: 10 рекомендаций"></bpmn:dataStoreReference>
+<bpmn:scriptTask id="calc" name="Посчитать ИМТ и пачка-лет"><bpmn:incoming>f16</bpmn:incoming><bpmn:outgoing>f17</bpmn:outgoing></bpmn:scriptTask>
+<bpmn:serviceTask id="dr" name="Составить черновик: 8 разделов"><bpmn:incoming>f17</bpmn:incoming><bpmn:incoming>f19</bpmn:incoming><bpmn:outgoing>f18</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:exclusiveGateway id="g2" name="Черновик полный?"><bpmn:incoming>f18</bpmn:incoming><bpmn:outgoing>f19</bpmn:outgoing><bpmn:outgoing>f20</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:scriptTask id="cite" name="Проверить цитаты слово в слово"><bpmn:incoming>f20</bpmn:incoming><bpmn:outgoing>f21</bpmn:outgoing></bpmn:scriptTask>
+<bpmn:scriptTask id="save" name="Сохранить черновик и источники"><bpmn:incoming>f21</bpmn:incoming><bpmn:outgoing>f22</bpmn:outgoing></bpmn:scriptTask>
+<bpmn:endEvent id="e" name="Черновик готов"><bpmn:incoming>f22</bpmn:incoming><bpmn:messageEventDefinition id="med_e"/></bpmn:endEvent>
+<bpmn:sequenceFlow id="f6" sourceRef="s" targetRef="fact"/>
+<bpmn:sequenceFlow id="f7" sourceRef="fact" targetRef="goal"/>
+<bpmn:sequenceFlow id="f8" sourceRef="goal" targetRef="g1"/>
+<bpmn:sequenceFlow id="f9" name="да" sourceRef="g1" targetRef="near"/>
+<bpmn:sequenceFlow id="f10" name="нет" sourceRef="g1" targetRef="rew"/>
+<bpmn:sequenceFlow id="f11" sourceRef="rew" targetRef="near"/>
+<bpmn:sequenceFlow id="f12" sourceRef="near" targetRef="sel"/>
+<bpmn:sequenceFlow id="f13" sourceRef="sel" targetRef="frag"/>
+<bpmn:sequenceFlow id="f16" sourceRef="frag" targetRef="calc"/>
+<bpmn:sequenceFlow id="f17" sourceRef="calc" targetRef="dr"/>
+<bpmn:sequenceFlow id="f18" sourceRef="dr" targetRef="g2"/>
+<bpmn:sequenceFlow id="f19" name="нет, один повтор" sourceRef="g2" targetRef="dr"/>
+<bpmn:sequenceFlow id="f20" name="да или повтор уже был" sourceRef="g2" targetRef="cite"/>
+<bpmn:sequenceFlow id="f21" sourceRef="cite" targetRef="save"/>
+<bpmn:sequenceFlow id="f22" sourceRef="save" targetRef="e"/>
+</bpmn:process>
+<bpmn:process id="proc_Doc" isExecutable="false">
+<bpmn:startEvent id="d0" name="Получен черновик"><bpmn:outgoing>f24</bpmn:outgoing><bpmn:messageEventDefinition id="med_d0"/></bpmn:startEvent>
+<bpmn:userTask id="d1" name="Прочитать черновик и источники"><bpmn:incoming>f24</bpmn:incoming><bpmn:outgoing>f25</bpmn:outgoing></bpmn:userTask>
+<bpmn:exclusiveGateway id="g3" name="Есть вопрос?"><bpmn:incoming>f25</bpmn:incoming><bpmn:outgoing>f26</bpmn:outgoing><bpmn:outgoing>f27</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:userTask id="ask" name="Спросить в чате"><bpmn:incoming>f26</bpmn:incoming><bpmn:outgoing>f28</bpmn:outgoing></bpmn:userTask>
+<bpmn:userTask id="d2" name="Отметить тезисы: верно или ошибка"><bpmn:incoming>f27</bpmn:incoming><bpmn:incoming>f28</bpmn:incoming><bpmn:outgoing>f29</bpmn:outgoing></bpmn:userTask>
+<bpmn:userTask id="d3" name="Выгрузить черновик в Word"><bpmn:incoming>f29</bpmn:incoming><bpmn:outgoing>f30</bpmn:outgoing></bpmn:userTask>
+<bpmn:manualTask id="d4" name="Осмотреть пациента, уточнить ответы"><bpmn:incoming>f30</bpmn:incoming><bpmn:outgoing>f31</bpmn:outgoing></bpmn:manualTask>
+<bpmn:manualTask id="d5" name="Исправить и утвердить запись"><bpmn:incoming>f31</bpmn:incoming><bpmn:outgoing>f32</bpmn:outgoing></bpmn:manualTask>
+<bpmn:endEvent id="d6" name="Запись врача готова"><bpmn:incoming>f32</bpmn:incoming></bpmn:endEvent>
+<bpmn:sequenceFlow id="f24" sourceRef="d0" targetRef="d1"/>
+<bpmn:sequenceFlow id="f25" sourceRef="d1" targetRef="g3"/>
+<bpmn:sequenceFlow id="f26" name="да" sourceRef="g3" targetRef="ask"/>
+<bpmn:sequenceFlow id="f27" name="нет" sourceRef="g3" targetRef="d2"/>
+<bpmn:sequenceFlow id="f28" sourceRef="ask" targetRef="d2"/>
+<bpmn:sequenceFlow id="f29" sourceRef="d2" targetRef="d3"/>
+<bpmn:sequenceFlow id="f30" sourceRef="d3" targetRef="d4"/>
+<bpmn:sequenceFlow id="f31" sourceRef="d4" targetRef="d5"/>
+<bpmn:sequenceFlow id="f32" sourceRef="d5" targetRef="d6"/>
+</bpmn:process>
+<bpmndi:BPMNDiagram id="diag_patient"><bpmndi:BPMNPlane id="plane_patient" bpmnElement="collab_patient">
+<bpmndi:BPMNShape id="di_Pat" bpmnElement="Pat" isHorizontal="true"><dc:Bounds x="20" y="20" width="1880" height="150"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_Sys" bpmnElement="Sys" isHorizontal="true"><dc:Bounds x="20" y="220" width="1880" height="490"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_lane_Sys_0" bpmnElement="lane_Sys_0" isHorizontal="true"><dc:Bounds x="50" y="220" width="1850" height="270"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_lane_Sys_1" bpmnElement="lane_Sys_1" isHorizontal="true"><dc:Bounds x="50" y="490" width="1850" height="220"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_Doc" bpmnElement="Doc" isHorizontal="true"><dc:Bounds x="20" y="770" width="1880" height="260"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_p0" bpmnElement="p0" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="126" y="75" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="110" y="121" width="72" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_p1" bpmnElement="p1" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="220" y="53" width="160" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_p2" bpmnElement="p2" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="430" y="53" width="160" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_p3" bpmnElement="p3" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="640" y="53" width="160" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_p4" bpmnElement="p4" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="870" y="75" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="854" y="121" width="71" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_s" bpmnElement="s" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="126" y="380" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="110" y="426" width="71" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_fact" bpmnElement="fact" bioc:stroke="#1c2b59" bioc:fill="#ece9f8"><dc:Bounds x="192" y="558" width="156" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_goal" bpmnElement="goal" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="362" y="350" width="156" height="100"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_g1" bpmnElement="g1" isMarkerVisible="true" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="565" y="375" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="553" y="333" width="74" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_rew" bpmnElement="rew" bioc:stroke="#1c2b59" bioc:fill="#ece9f8"><dc:Bounds x="512" y="558" width="156" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_near" bpmnElement="near" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="682" y="358" width="156" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_sel" bpmnElement="sel" bioc:stroke="#1c2b59" bioc:fill="#ece9f8"><dc:Bounds x="852" y="558" width="156" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_frag" bpmnElement="frag" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="1022" y="358" width="156" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_db" bpmnElement="db" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="900" y="242" width="60" height="52"/><bpmndi:BPMNLabel><dc:Bounds x="868" y="300" width="125" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_calc" bpmnElement="calc" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="1212" y="358" width="156" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_dr" bpmnElement="dr" bioc:stroke="#1c2b59" bioc:fill="#ece9f8"><dc:Bounds x="1212" y="550" width="156" height="100"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_g2" bpmnElement="g2" isMarkerVisible="true" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="1455" y="575" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1508" y="582" width="71" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_cite" bpmnElement="cite" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="1397" y="358" width="166" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_save" bpmnElement="save" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="1592" y="350" width="156" height="100"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_e" bpmnElement="e" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="1810" y="380" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="1794" y="338" width="71" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_d0" bpmnElement="d0" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="126" y="930" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="112" y="976" width="69" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_d1" bpmnElement="d1" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="220" y="900" width="160" height="100"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_g3" bpmnElement="g3" isMarkerVisible="true" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="435" y="925" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="429" y="981" width="62" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_ask" bpmnElement="ask" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="560" y="798" width="160" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_d2" bpmnElement="d2" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="750" y="908" width="160" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_d3" bpmnElement="d3" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="980" y="908" width="160" height="84"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_d4" bpmnElement="d4" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="1202" y="900" width="176" height="100"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_d5" bpmnElement="d5" bioc:stroke="#1c2b59" bioc:fill="#fdeee6"><dc:Bounds x="1440" y="900" width="160" height="100"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="di_d6" bpmnElement="d6" bioc:stroke="#1c2b59" bioc:fill="#ffffff"><dc:Bounds x="1670" y="930" width="40" height="40"/><bpmndi:BPMNLabel><dc:Bounds x="1640" y="976" width="99" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="di_f1" bpmnElement="f1"><di:waypoint x="166" y="95"/><di:waypoint x="220" y="95"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f2" bpmnElement="f2"><di:waypoint x="380" y="95"/><di:waypoint x="430" y="95"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f3" bpmnElement="f3"><di:waypoint x="590" y="95"/><di:waypoint x="640" y="95"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f4" bpmnElement="f4"><di:waypoint x="800" y="95"/><di:waypoint x="870" y="95"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f5" bpmnElement="f5"><di:waypoint x="720" y="137"/><di:waypoint x="720" y="195"/><di:waypoint x="146" y="195"/><di:waypoint x="146" y="380"/><bpmndi:BPMNLabel><dc:Bounds x="394" y="199" width="52" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f6" bpmnElement="f6"><di:waypoint x="166" y="400"/><di:waypoint x="270" y="400"/><di:waypoint x="270" y="558"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f7" bpmnElement="f7"><di:waypoint x="348" y="600"/><di:waypoint x="440" y="600"/><di:waypoint x="440" y="450"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f8" bpmnElement="f8"><di:waypoint x="518" y="400"/><di:waypoint x="565" y="400"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f9" bpmnElement="f9"><di:waypoint x="615" y="400"/><di:waypoint x="682" y="400"/><bpmndi:BPMNLabel><dc:Bounds x="628" y="377" width="23" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f10" bpmnElement="f10"><di:waypoint x="590" y="425"/><di:waypoint x="590" y="558"/><bpmndi:BPMNLabel><dc:Bounds x="594" y="461" width="29" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f11" bpmnElement="f11"><di:waypoint x="668" y="600"/><di:waypoint x="760" y="600"/><di:waypoint x="760" y="442"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f12" bpmnElement="f12"><di:waypoint x="838" y="400"/><di:waypoint x="930" y="400"/><di:waypoint x="930" y="558"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f13" bpmnElement="f13"><di:waypoint x="1008" y="600"/><di:waypoint x="1100" y="600"/><di:waypoint x="1100" y="442"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f14" bpmnElement="f14"><di:waypoint x="900" y="268"/><di:waypoint x="760" y="268"/><di:waypoint x="760" y="358"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f15" bpmnElement="f15"><di:waypoint x="960" y="268"/><di:waypoint x="1100" y="268"/><di:waypoint x="1100" y="358"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f16" bpmnElement="f16"><di:waypoint x="1178" y="400"/><di:waypoint x="1212" y="400"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f17" bpmnElement="f17"><di:waypoint x="1290" y="442"/><di:waypoint x="1290" y="550"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f18" bpmnElement="f18"><di:waypoint x="1368" y="600"/><di:waypoint x="1455" y="600"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f19" bpmnElement="f19"><di:waypoint x="1480" y="625"/><di:waypoint x="1480" y="685"/><di:waypoint x="1290" y="685"/><di:waypoint x="1290" y="650"/><bpmndi:BPMNLabel><dc:Bounds x="1350" y="662" width="121" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f20" bpmnElement="f20"><di:waypoint x="1480" y="575"/><di:waypoint x="1480" y="442"/><bpmndi:BPMNLabel><dc:Bounds x="1490" y="517" width="103" height="36"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f21" bpmnElement="f21"><di:waypoint x="1563" y="400"/><di:waypoint x="1592" y="400"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f22" bpmnElement="f22"><di:waypoint x="1748" y="400"/><di:waypoint x="1810" y="400"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f23" bpmnElement="f23"><di:waypoint x="1830" y="420"/><di:waypoint x="1830" y="740"/><di:waypoint x="146" y="740"/><di:waypoint x="146" y="930"/><bpmndi:BPMNLabel><dc:Bounds x="880" y="745" width="240" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f24" bpmnElement="f24"><di:waypoint x="166" y="950"/><di:waypoint x="220" y="950"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f25" bpmnElement="f25"><di:waypoint x="380" y="950"/><di:waypoint x="435" y="950"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f26" bpmnElement="f26"><di:waypoint x="460" y="925"/><di:waypoint x="460" y="840"/><di:waypoint x="560" y="840"/><bpmndi:BPMNLabel><dc:Bounds x="498" y="817" width="23" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f27" bpmnElement="f27"><di:waypoint x="485" y="950"/><di:waypoint x="750" y="950"/><bpmndi:BPMNLabel><dc:Bounds x="496" y="927" width="29" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f28" bpmnElement="f28"><di:waypoint x="720" y="840"/><di:waypoint x="830" y="840"/><di:waypoint x="830" y="908"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f29" bpmnElement="f29"><di:waypoint x="910" y="950"/><di:waypoint x="980" y="950"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f30" bpmnElement="f30"><di:waypoint x="1140" y="950"/><di:waypoint x="1202" y="950"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f31" bpmnElement="f31"><di:waypoint x="1378" y="950"/><di:waypoint x="1440" y="950"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f32" bpmnElement="f32"><di:waypoint x="1600" y="950"/><di:waypoint x="1670" y="950"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f33" bpmnElement="f33"><di:waypoint x="610" y="798"/><di:waypoint x="610" y="710"/><bpmndi:BPMNLabel><dc:Bounds x="548" y="716" width="54" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="di_f34" bpmnElement="f34"><di:waypoint x="670" y="710"/><di:waypoint x="670" y="798"/><bpmndi:BPMNLabel><dc:Bounds x="674" y="716" width="137" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>

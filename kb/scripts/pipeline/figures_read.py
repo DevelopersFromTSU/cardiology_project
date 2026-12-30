@@ -5,7 +5,7 @@
    и пишет содержимое в формате, который зависит от типа (цепочка переходов, состав матрицы, плашки и т.д.).
 Модель (vision) — 'qwen' (облако DashScope), 'gemini', 'local' (модель университета, .env.local-llm) или 'ollama:<имя>'. Детектор — models/<тег>/checkpoint_best_total.pth.
 """
-import base64, io, json, re, sys
+import base64, io, json, os, re, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -270,15 +270,24 @@ def check(png_bytes, res, vision):
     return {**res, "text": new, "draft": res["text"], "check": str(d.get("fixes", ""))[:400]}
 
 
-def read_figure(png_bytes, vision, detector_tag="v7", boxes=None, with_assemble=True, with_review=True):
-    """Три прохода. boxes — готовые рамки (для проверки чтения без ошибок детектора); иначе рамки находит детектор.
+def read_figure(png_bytes, vision, detector_tag="v7", boxes=None, with_assemble=True, with_review=True, reader=None):
+    """reader (или KB_READER в окружении) — чтение вырезов местной моделью: "paddlevl" или "paddlevl:<папка дообучения>"; пусто — читает vision.
+    Тогда в результате есть check_blocks: номера блоков, которые нужно сверить глазами, и почему.
+    Три прохода. boxes — готовые рамки (для проверки чтения без ошибок детектора); иначе рамки находит детектор.
     1) вырезы читаются пачками; 2) сверка с целой картинкой; 3) описание. Результат: kind, title, text, blocks (после сверки), review."""
     img = Image.open(io.BytesIO(png_bytes)).convert("RGB")
     boxes = boxes if boxes is not None else detect(img, detector_tag)
     import time
     tm, c0, t0 = {}, CALLS[0], time.time()
     log(f"ПРОХОД 1 (чтение вырезов): начинаю, блоков {len(boxes)}")
-    texts = read_crops(img, boxes, vision)
+    reader = reader or os.environ.get("KB_READER") or None; marks = {}
+    if reader:                                          # местное чтение: вторая модель и слова из книг отмечают сомнительные блоки
+        from readers import read_checked
+        got = read_checked([img.crop((max(0, b[0] - 3), max(0, b[1] - 3), b[2] + 3, b[3] + 3)) for b in boxes], reader) if boxes else []
+        texts = [g["text"] for g in got]; marks = {i + 1: g["doubts"] for i, g in enumerate(got) if g["doubts"]}
+        log(f"  прочитано местной моделью, на проверку блоков: {len(marks)}")
+    else:
+        texts = read_crops(img, boxes, vision)
     tm["1 чтение вырезов"] = (round(time.time() - t0, 1), CALLS[0] - c0); c0, t0 = CALLS[0], time.time()
     log(f"ПРОХОД 1 ГОТОВ: {tm['1 чтение вырезов'][0]} с, запросов {tm['1 чтение вырезов'][1]}, прочитано с текстом {sum(bool(x.strip()) for x in texts)} из {len(texts)}")
     blocks = [{"id": i + 1, "box": b, "text": t} for i, (b, t) in enumerate(zip(boxes, texts))]
@@ -296,4 +305,4 @@ def read_figure(png_bytes, vision, detector_tag="v7", boxes=None, with_assemble=
         tm["4 проверка"] = (round(time.time() - t0, 1), CALLS[0] - c0)
         log(f"ПРОХОД 4 ГОТОВ: {tm['4 проверка'][0]} с, исправлено: {res.get('check') or 'ничего'}")
     log(f"ПРОХОД 3 ГОТОВ: {tm['3 описание'][0]} с, запросов {tm['3 описание'][1]}, тип {res.get('kind')}, не вошло в описание блоков: {len(res.get('missing', []))}")
-    return {**res, "blocks": blocks, "read": texts, "review": rev, "timing": tm}
+    return {**res, "blocks": blocks, "read": texts, "review": rev, "timing": tm, **({"check_blocks": [{"id": i, "box": boxes[i - 1], "text": texts[i - 1], "doubts": d} for i, d in marks.items()], "reader": reader} if reader else {})}

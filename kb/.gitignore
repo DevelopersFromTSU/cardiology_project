@@ -9,6 +9,9 @@ __pycache__/
 models/*
 !models/v7/
 !models/joints_lora_v7_real/
+!models/reading/
+models/reading/*
+!models/reading/v1/
 models/*/*.ckpt
 models/*/last*
 models/*/checkpoint_best_ema.pth

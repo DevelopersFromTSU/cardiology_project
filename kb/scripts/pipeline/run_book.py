@@ -367,7 +367,7 @@ def describe(png, vision):
     from figures_read import read_figure, VERSION
     from llm import settings
     tag = settings()["detector"]
-    key = hashlib.sha1(png).hexdigest() + f":{vision}:v{VERSION}" + (f":{tag}" if tag != "v7" else "")
+    key = hashlib.sha1(png).hexdigest() + f":{vision}:v{VERSION}" + (f":{tag}" if tag != "v7" else "") + (f":{os.environ['KB_READER']}" if os.environ.get("KB_READER") else "")
     if key in VCACHE["data"]:
         return VCACHE["data"][key]
     r = read_figure(png, vision, detector_tag=tag)
