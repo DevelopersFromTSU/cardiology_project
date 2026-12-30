@@ -37,6 +37,7 @@ _THINK_RE = re.compile(r"<think>.*?</think>", flags=re.S)
 
 _client = None
 _thinking_param_supported = True  # сервер может не знать chat_template_kwargs — тогда перестаём слать
+_effort_supported = True          # reasoning_effort: «none» — так рассуждения выключает Ollama (chat_template_kwargs она не читает)
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -103,19 +104,29 @@ def _kwargs(prompt: str, system: str | None, temperature: float | None, model: s
         kw["stream_options"] = {"include_usage": True}
     if _thinking_param_supported:
         # vLLM и llama.cpp передают это в шаблон Qwen3; Ollama и др. обычно игнорируют
-        kw["extra_body"] = {"chat_template_kwargs": {"enable_thinking": _env_bool("LOCAL_LLM_ENABLE_THINKING", False)}}
+        thinking = _env_bool("LOCAL_LLM_ENABLE_THINKING", False)
+        kw["extra_body"] = {"chat_template_kwargs": {"enable_thinking": thinking}}
+        # Ollama выключает рассуждения только так; без этого qwen3.5 рассуждает тысячи токенов (на CPU — минуты)
+        # и может истратить на них весь предел ответа. Только для сервера на этой машине или в локальной сети:
+        # облачным моделям (OpenRouter) режим не меняем.
+        if not thinking and _effort_supported and _is_local_url(os.getenv("LOCAL_LLM_BASE_URL") or ""):
+            kw["extra_body"]["reasoning_effort"] = "none"
     return kw
 
 
 def _create(kw: dict):
-    """Запрос; если сервер ругается на chat_template_kwargs — повторяем без него."""
-    global _thinking_param_supported
+    """Запрос; если сервер ругается на reasoning_effort или chat_template_kwargs — повторяем без них по очереди."""
+    global _thinking_param_supported, _effort_supported
     client = get_local_client()
     try:
         return client.chat.completions.create(**kw)
     except openai.BadRequestError:
         if "extra_body" not in kw:
             raise
+        if "reasoning_effort" in kw["extra_body"]:
+            _effort_supported = False
+            kw = {**kw, "extra_body": {k: v for k, v in kw["extra_body"].items() if k != "reasoning_effort"}}
+            return _create(kw)
         _thinking_param_supported = False
         kw = {k: v for k, v in kw.items() if k != "extra_body"}
         return client.chat.completions.create(**kw)
