@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts/pipeline"), str(ROOT / "scripts/eval")]
 import text_repair as T
 from eval_read import norm, nums
+GOLD = ROOT / "data/reading/gold.json"
 
 
 def fix(t, c=0.6):
@@ -28,8 +29,9 @@ class Repair(unittest.TestCase):
         for t in ("<14O/90 мм рт.ст.", "≥70 лет", "2528 32 35", "12-14 сутки", "0,8 + E ≤ 50 cm/c"):
             r = fix(t); self.assertEqual(nums(r["text"]), nums(t)); self.assertTrue(r["doubts"], t)
 
+    @unittest.skipUnless(GOLD.exists(), "проверочные блоки в git не лежат")
     def test_good_text_untouched(self):
-        for g in json.loads((ROOT / "data/reading/gold.json").read_text(encoding="utf-8")):
+        for g in json.loads(GOLD.read_text(encoding="utf-8")):
             r = T.repair(g["text"], [0.99] * len(g["text"])); self.assertEqual(norm(r["text"]), norm(g["text"]), g["n"])
 
     def test_unknown_but_sure_word_kept(self):
@@ -60,9 +62,9 @@ class Repair(unittest.TestCase):
 class Train(unittest.TestCase):
     def test_gold_not_in_training(self):
         p = ROOT / "work/reading/train/train.jsonl"
-        if not p.exists():
+        if not p.exists() or not GOLD.exists():
             self.skipTest("обучающие вырезы не созданы")
-        gold = {norm(g["text"]).lower() for g in json.loads((ROOT / "data/reading/gold.json").read_text(encoding="utf-8")) if len(g["text"]) > 12}
+        gold = {norm(g["text"]).lower() for g in json.loads(GOLD.read_text(encoding="utf-8")) if len(g["text"]) > 12}
         for l in p.read_text(encoding="utf-8").splitlines():
             t = norm(json.loads(l)["text"]).lower(); self.assertFalse(any(g in t for g in gold), t[:80])
 

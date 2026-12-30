@@ -36,7 +36,7 @@ scripts/
 work/pipeline/    готовые книги, ручные правки и их история, резюме — НЕ УДАЛЯТЬ
 work/kb/          вопросы и оценки для метрик поиска
 data/dataset/     размеченные картинки: <тип>/<имя>.png + <имя>.blocks.json, список в index.csv
-models/           v7 — детектор блоков, joints_lora_v7_real — стыки таблиц
+models/           v7 — детектор блоков, joints_lora_v7_real — стыки таблиц, reading/ovis456 — чтение рисунков (не подключена)
 rules/            правила разметки картинок
 tests/kb/         python -m unittest discover -s tests/kb
 ```

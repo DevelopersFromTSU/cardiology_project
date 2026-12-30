@@ -47,11 +47,11 @@
 | `scripts/kb/` | Сервис для раздела «База знаний»: правки, поиск, метрики, набор RF-DETR. |
 | `scripts/report/` | Загрузка в Qdrant, поиск таблиц целиком, пробный отчёт по пациенту. |
 | `scripts/{common,data,synth,train,infer,eval,tables}/` | Набор и обучение RF-DETR, модель и правила стыков таблиц. |
-| `scripts/reading/`, `data/reading/` | Дообучение модели чтения рисунков и проверочные блоки. Итоги — [kb/docs/PICTURES_AND_JOINTS.md](../kb/docs/PICTURES_AND_JOINTS.md). |
+| `scripts/reading/` | Дообучение моделей чтения рисунков: `ovis/` — OvisOCR3 (итоговая), остальное — PaddleOCR-VL. Проверочные блоки `data/reading/` **(не в git)**. Итоги — [kb/docs/PICTURES_AND_JOINTS.md](../kb/docs/PICTURES_AND_JOINTS.md). |
 | `work/pipeline/<книга>/` | Готовые книги: чанки, таблицы, картинки, правки и их история, резюме. **Не удалять.** |
 | `work/kb/` | Вопросы и оценки для метрик поиска, результаты расчётов. Векторы и журналы задач **(не в git)**. |
 | `data/dataset/` | Размеченные картинки для RF-DETR. 28 рисунков ESC **(не в git)**: авторские права. |
-| `models/` | Рабочие веса: `v7` (RF-DETR), `joints_lora_v7_real` (стыки таблиц), `reading/v1` (чтение блоков рисунков, по умолчанию выключено). Хранятся в Git LFS. |
+| `models/` | Рабочие веса: `v7` (RF-DETR), `joints_lora_v7_real` (стыки таблиц), `reading/ovis456` (OvisOCR3, чтение рисунков целиком, к конвейеру не подключена), `reading/v1` (PaddleOCR-VL, прежняя, выключена). Хранятся в Git LFS. |
 | `tests/kb/` | Тесты: `python -m unittest discover -s tests/kb` из папки `kb`. |
 | `.env.kb`, `.env.gemini`, `.env.qwen` **(не в git)** | Настройки машины и ключи моделей. |
 
